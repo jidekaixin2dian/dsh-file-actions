@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { chromium } from '@playwright/test'
 import { listenSafe } from '../server.ts'
 
-export async function menuFixture(initial: { state?: Record<string, unknown>; apps?: Array<{ id: string; name: string }>; settings?: boolean; storage?: Record<string, string> } = {}) {
+export async function menuFixture(initial: { state?: Record<string, unknown>; apps?: Array<{ id: string; name: string }>; settings?: boolean; storage?: Record<string, string>; gatewayMarker?: 'authenticated' | 'unauthenticated' } = {}) {
   const client = fs.readFileSync(path.join(process.env.DFA_PROJECT!, 'lib/client.js'), 'utf8')
   let settingsBoot = ''
   if (initial.settings) {
@@ -45,6 +45,7 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
     if (req.url === '/icon.svg') { res.setHeader('content-type', 'image/svg+xml'); res.end(fs.readFileSync(path.join(process.env.DFA_PROJECT!, 'icon.svg'))); return }
     res.setHeader('content-type', 'text/html; charset=utf-8')
     res.end(`<!doctype html><html lang="en" style="font-size:16px;color-scheme:dark"><head><meta charset="utf-8">
+      ${initial.gatewayMarker ? `<meta name="dsh-mobile-gateway" content="${initial.gatewayMarker}">` : ''}
       <style>body{font:16px system-ui;background:#181818;color:#eee;padding:28px}button,code,a{margin:8px}
       .controls{display:flex;flex-wrap:wrap;max-width:500px}</style></head><body>
       <div class="controls"><button id="note" data-file-actions-path="note.txt">note.txt</button>
@@ -101,7 +102,8 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
               w.thumbWaiters.push(r);w.releaseThumb=()=>{w.thumbWaiters.splice(0).forEach(fn=>fn())}});
             const marker=path.includes('image2')?'#00ff00':'#ff0000';
             const svg='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="24"><rect width="40" height="24" fill="'+marker+'"/></svg>';
-            return {ok:true,value:{data:new TextEncoder().encode(svg),eof:true}}}
+            const data=new TextEncoder().encode(svg);
+            return {ok:true,value:{data,eof:true,version:'v1',absolutePath:path,offset:0,bytes:data.byteLength}}}
         }}};if(window.slots)ctx.locale={language:{getSnapshot:()=>window.uiLanguage}};plugin.apply(ctx);
       </script></body></html>`)
   })

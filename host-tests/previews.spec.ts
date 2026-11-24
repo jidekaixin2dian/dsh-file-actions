@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { expect as browserExpect } from '@playwright/test'
 import { menuFixture } from './fixtures/menu.ts'
+import fs from 'node:fs'
 import path from 'node:path'
 
 it('keyboard opening a different reference replaces the existing menu', async () => {
@@ -234,8 +235,8 @@ it('late thumbnails retain submenu search, no matches cannot launch hidden apps,
   } finally { await fixture.dispose() }
 })
 
-async function referenceFixture() {
-  const fixture = await menuFixture()
+async function referenceFixture(initial: Parameters<typeof menuFixture>[0] = {}) {
+  const fixture = await menuFixture(initial)
   await fixture.page.evaluate(() => {
     const w = window as any
     w.copied = []; w.readCount = 0; w.version = 'v1'
@@ -250,6 +251,105 @@ async function referenceFixture() {
   })
   return fixture
 }
+
+for (const menuMode of ['full', 'compact']) {
+  it(`gateway ${menuMode} menus keep client actions without desktop queries, cached apps or preview open buttons`, async () => {
+    const storage = {
+      'dsh-file-actions.settings.v1': JSON.stringify({ menuMode }),
+      'dsh-file-actions.preferred-apps.v1': '{"txt":"code"}',
+      'dsh-file-actions.apps.v1': JSON.stringify({ version: 1, entries: {
+        txt: { at: Date.now(), apps: [{ id: 'code', name: 'Visual Studio Code', default: true }] },
+      } }),
+    }
+    const fixture = await referenceFixture({ gatewayMarker: 'authenticated', storage })
+    const { page } = fixture
+    try {
+      // The marker must work even on a desktop-sized loopback page.
+      await page.locator('#note').hover()
+      await page.locator('#plain').hover()
+      await expect.poll(() => page.evaluate(() => (window as any).calls.paths.includes('/workspace/plain.txt'))).toBe(true)
+      await page.locator('#plain').click({ button: 'right' })
+      await browserExpect(page.locator('[data-dfa-item="copyContents"]')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.locator('#note').click({ button: 'right' })
+      const root = page.locator('[data-dfa-menu="1"]')
+      await browserExpect(root.locator('[data-dfa-item="referencePreview"]')).toBeVisible()
+      const ids = await root.locator('[data-dfa-item]').evaluateAll(rows => rows.map(row => row.getAttribute('data-dfa-item')))
+      expect(ids).toEqual(menuMode === 'full'
+        ? ['referencePreview', 'copyPath', 'copyRelPath', 'copyFileName', 'copyReference', 'copyLines', 'copyContents', 'saveAs']
+        : ['referencePreview', 'copyPath', 'copyLines', 'copyContents', 'saveAs'])
+      expect(await page.evaluate(() => (window as any).calls.apps)).toBe(0)
+      // Keyboard execution starts with a client-side action rather than Open.
+      await page.keyboard.press('Home')
+      await page.keyboard.press('Enter')
+      await browserExpect(page.locator('.dfa-reference-overlay')).toBeVisible()
+      await browserExpect(page.getByRole('button', { name: 'Open file', exact: true })).toHaveCount(0)
+      await browserExpect(page.getByRole('button', { name: 'Copy excerpt with source' })).toBeEnabled()
+      await page.getByRole('button', { name: 'Copy excerpt with source' }).click()
+      await expect.poll(() => page.evaluate(() => (window as any).copied.at(-1))).toBe('note.txt#L2-L3\n\n```\nconst label = "<script>window.attacked=true</script>"\r\n中文 😀\n```')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await page.locator('#note').click({ button: 'right' })
+      await page.locator('[data-dfa-item="copyPath"]').click()
+      await expect.poll(() => page.evaluate(() => (window as any).copied.at(-1))).toBe('/workspace/note.txt')
+      await page.locator('#note').click({ button: 'right' })
+      await page.locator('[data-dfa-item="copyContents"]').click()
+      await expect.poll(() => page.evaluate(() => (window as any).copied.at(-1) === (window as any).referenceText)).toBe(true)
+      expect(await page.evaluate(() => (window as any).calls.opens)).toEqual([])
+      expect(await page.evaluate(() => (window as any).calls.apps)).toBe(0)
+      for (const [key, value] of Object.entries(storage)) {
+        expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(value)
+      }
+      expect(fixture.errors).toEqual([])
+    } finally { await fixture.dispose() }
+  })
+}
+
+it('gateway pages retain browser previews, downloads, thumbnails and web link actions', async () => {
+  const fixture = await menuFixture({ gatewayMarker: 'authenticated' })
+  const { page } = fixture
+  try {
+    await page.locator('#image').click({ button: 'right' })
+    await browserExpect(page.locator('.dfa-thumb img')).toBeVisible()
+    await page.locator('.dfa-thumb').click()
+    await browserExpect(page.locator('.dfa-lightbox')).toBeVisible()
+    await page.keyboard.press('Escape')
+    const popupPending = page.waitForEvent('popup')
+    await page.locator('[data-dfa-item="browser"]').click()
+    const popup = await popupPending
+    await expect.poll(() => popup.evaluate(() => document.querySelector('iframe')?.getAttribute('sandbox'))).toBe('')
+    await browserExpect(popup.frameLocator('iframe').locator('svg')).toBeVisible()
+    await popup.close()
+    await page.locator('#image').click({ button: 'right' })
+    const downloadPending = page.waitForEvent('download')
+    await page.locator('[data-dfa-item="saveAs"]').click()
+    const download = await downloadPending
+    expect(download.suggestedFilename()).toBe('image.svg')
+    const downloaded = await download.path()
+    expect(fs.readFileSync(downloaded!, 'utf8')).toContain('<svg')
+    await page.evaluate(() => {
+      const w = window as any
+      w.copied = []
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => w.copied.push(text) } })
+    })
+    await page.locator('#link').click({ button: 'right' })
+    expect(await page.locator('[data-dfa-menu="1"] [data-dfa-item]').evaluateAll(rows => rows.map(row => row.getAttribute('data-dfa-item'))))
+      .toEqual(['openLink', 'copyLink', 'copyLinkText', 'copyMarkdown'])
+    await page.locator('[data-dfa-item="copyLink"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).copied.at(-1))).toBe('https://example.com/docs')
+    // Keep link navigation deterministic and offline while using the real open action.
+    await page.context().route('https://example.com/docs', route => route.fulfill({ contentType: 'text/html', body: '<p>Link opened</p>' }))
+    await page.locator('#link').click({ button: 'right' })
+    const linkPending = page.context().waitForEvent('page')
+    await page.locator('[data-dfa-item="openLink"]').click()
+    const link = await linkPending
+    await browserExpect(link.getByText('Link opened')).toBeVisible()
+    await link.close()
+    expect(await page.evaluate(() => (window as any).calls.opens)).toEqual([])
+    expect(await page.evaluate(() => (window as any).calls.apps)).toBe(0)
+    expect(fixture.errors).toEqual([])
+  } finally { await fixture.dispose() }
+})
 
 it('reference context is literal text, keeps keyboard focus, and copies only cited lines with source', async () => {
   const fixture = await referenceFixture()

@@ -123,6 +123,59 @@ test('a directory only offers folder actions and no save-as', () => {
   assert.equal(ids.includes('browser'), false)
 })
 
+test('gateway file menus retain applicable client actions in full and compact modes without empty groups', () => {
+  const fixtures = [
+    {
+      name: 'src/a.ts', location: { line: 5, endLine: 6 }, reference: 'src/a.ts#L5-L6',
+      full: ['referencePreview', 'copyPath', 'copyRelPath', 'copyFileName', 'copyReference', 'copyLines', 'copyContents', 'saveAs'],
+      compact: ['referencePreview', 'copyPath', 'copyLines', 'copyContents', 'saveAs'],
+    },
+    { name: 'image.png', full: ['browser', 'copyPath', 'copyRelPath', 'copyFileName', 'saveAs'], compact: ['copyPath', 'saveAs'] },
+    { name: 'video.mp4', full: ['browser', 'copyPath', 'copyRelPath', 'copyFileName', 'saveAs'], compact: ['copyPath', 'saveAs'] },
+    { name: 'folder', isDir: true, full: ['copyPath', 'copyRelPath'], compact: ['copyPath'] },
+  ]
+  const appStates = [
+    { apps: [], appsState: 'loading' },
+    { apps: [{ id: 'code', name: 'Visual Studio Code', default: true }], appsState: 'ready', preferredId: 'code' },
+    { apps: [{ id: 'code', name: 'Visual Studio Code' }], appsState: 'loading', preferredId: 'code' },
+  ]
+  for (const menuMode of ['full', 'compact']) {
+    for (const fixture of fixtures) {
+      for (const appState of appStates) {
+        const model = api.buildMenuModel({
+          absolutePath: `/repo/${fixture.name}`, displayPath: fixture.name, cwd: '/repo',
+          isDir: fixture.isDir === true, location: fixture.location, reference: fixture.reference,
+          bytes: 32, t: en, menuMode, allowHostActions: false, ...appState,
+        })
+        const description = `${fixture.name}, ${menuMode}, ${appState.appsState}, ${appState.apps.length} apps`
+        const items = model.sections.flat()
+        assert.equal(JSON.stringify(items.map(item => item.id)), JSON.stringify(fixture[menuMode]), description)
+        assert.ok(model.sections.length > 0, description)
+        assert.ok(model.sections.every(section => section.length > 0), description)
+        assert.ok(items.every(item => !['open', 'reveal'].includes(item.action) && !item.children), description)
+      }
+    }
+  }
+})
+
+test('host menu actions are suppressed only when explicitly disallowed', () => {
+  const input = {
+    absolutePath: '/repo/a.ts', displayPath: 'a.ts', t: en,
+    apps: [{ id: 'code', name: 'Visual Studio Code', default: true }], appsState: 'ready', preferredId: 'code',
+  }
+  for (const menuMode of ['full', 'compact']) {
+    const expected = api.buildMenuModel({ ...input, menuMode }).sections.flat().map(item => item.id)
+    assert.ok(expected.includes('open'))
+    assert.ok(expected.includes('openWith'))
+    assert.ok(expected.includes('reveal'))
+    if (menuMode === 'full') assert.ok(expected.includes('editor'))
+    for (const allowHostActions of [undefined, true, null, 0, '']) {
+      const actual = api.buildMenuModel({ ...input, menuMode, allowHostActions }).sections.flat().map(item => item.id)
+      same(actual, expected)
+    }
+  }
+})
+
 test('unwrap reads the Remote result envelope', () => {
   assert.equal(api.unwrap({ ok: true, value: 42 }), 42)
   assert.equal(api.unwrap({ ok: false, error: { code: 'x' } }), null)
@@ -316,6 +369,76 @@ test('bridge distinguishes empty applications, query errors, missing files and m
   same(await absent.probe('s', '/a'), { error: 'unavailable' })
   const failed = api.createBridge({ remote: { session: { workspacePathApplications: async () => ({ ok: false }) } } })
   same(await failed.applications('/a'), { state: 'failed', apps: [] })
+})
+
+test('a blocked bridge makes no desktop RPCs while file probes and reads still work', async () => {
+  const calls = []
+  const bytes = new TextEncoder().encode('browser-side copy and preview')
+  const options = { range: { offset: 0, length: 32 } }
+  const bridge = api.createBridge({ remote: {
+    session: {
+      workspacePathApplications: async request => { calls.push(['apps', request]); return { ok: true, value: [{ id: 'code', name: 'VS Code' }] } },
+      openWorkspacePath: async request => { calls.push(['open', request]); return { ok: true, value: { opened: true } } },
+    },
+    workspaceFiles: {
+      stat: async (id, path, signal) => {
+        assert.ok(signal instanceof AbortSignal)
+        assert.equal(signal.aborted, false)
+        calls.push(['stat', id, path])
+        return path === '/repo/folder' ? { ok: false } : { ok: true, value: { absolutePath: path, bytes: bytes.length, version: 'v1' } }
+      },
+      list: async (id, path, signal) => {
+        assert.ok(signal instanceof AbortSignal)
+        assert.equal(signal.aborted, false)
+        calls.push(['list', id, path])
+        return { ok: true, value: { entries: [] } }
+      },
+      readBytes: async (id, path, input) => { calls.push(['readBytes', id, path, input]); return { ok: true, value: { data: bytes, eof: true, version: 'v1' } } },
+    },
+  } }, { allowHostActions: false })
+
+  same(await bridge.applications('/repo/a.txt'), { state: 'ready', apps: [] })
+  assert.equal(await bridge.open('/repo/a.txt'), false)
+  assert.equal(await bridge.open('/repo/a.txt', 'code'), false)
+  assert.equal(await bridge.reveal('/repo/a.txt'), false)
+  assert.equal(await bridge.open('/repo/folder'), false)
+  same(calls, [])
+
+  same(await bridge.probe('s', '/repo/a.txt'), { isDir: false, absolutePath: '/repo/a.txt', bytes: bytes.length, version: 'v1' })
+  same(await bridge.probe('s', '/repo/folder'), { isDir: true, absolutePath: '/repo/folder' })
+  const result = await bridge.readBytes('s', '/repo/a.txt', options)
+  assert.equal(result.data, bytes)
+  assert.equal(result.eof, true)
+  assert.equal(result.version, 'v1')
+  same(calls, [
+    ['stat', 's', '/repo/a.txt'],
+    ['stat', 's', '/repo/folder'],
+    ['list', 's', '/repo/folder'],
+    ['readBytes', 's', '/repo/a.txt', options],
+  ])
+})
+
+test('default and explicitly allowed bridges preserve desktop RPC requests', async () => {
+  for (const options of [undefined, {}, { allowHostActions: true }]) {
+    const calls = []
+    const apps = [{ id: 'code', name: 'Visual Studio Code', default: true }]
+    const bridge = api.createBridge({ remote: { session: {
+      workspacePathApplications: async request => { calls.push(['apps', request]); return { ok: true, value: apps } },
+      openWorkspacePath: async request => { calls.push(['open', request]); return { ok: true, value: { opened: true } } },
+    } } }, options)
+    same(await bridge.applications('/repo/a.txt'), { state: 'ready', apps })
+    assert.equal(await bridge.open('/repo/a.txt'), true)
+    assert.equal(await bridge.open('/repo/a.txt', 'code'), true)
+    assert.equal(await bridge.reveal('/repo/a.txt'), true)
+    assert.equal(await bridge.open('/repo/folder'), true)
+    same(calls, [
+      ['apps', { path: '/repo/a.txt' }],
+      ['open', { path: '/repo/a.txt' }],
+      ['open', { path: '/repo/a.txt', application: 'code' }],
+      ['open', { path: '/repo/a.txt', action: 'reveal' }],
+      ['open', { path: '/repo/folder' }],
+    ])
+  }
 })
 
 test('a link with visible text can be copied as Markdown', () => {

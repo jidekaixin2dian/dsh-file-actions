@@ -3,6 +3,27 @@ import { expect as browserExpect } from '@playwright/test'
 import { menuFixture } from './fixtures/menu.ts'
 import path from 'node:path'
 
+it('a mismatched gateway marker keeps desktop actions on a narrow page', async () => {
+  const fixture = await menuFixture({ gatewayMarker: 'unauthenticated' })
+  const { page } = fixture
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('#note').click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-item="open"]')).toBeVisible()
+    await browserExpect(page.locator('[data-dfa-item="openWith"]')).toBeEnabled()
+    await browserExpect(page.locator('[data-dfa-item="reveal"]')).toBeVisible()
+    await page.locator('[data-dfa-item="open"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.opens)).toEqual([{ path: '/workspace/note.txt' }])
+    await page.locator('#note').click({ button: 'right' })
+    await page.locator('[data-dfa-item="reveal"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.opens)).toEqual([
+      { path: '/workspace/note.txt' }, { path: '/workspace/note.txt', action: 'reveal' },
+    ])
+    expect(await page.evaluate(() => (window as any).calls.apps)).toBeGreaterThan(0)
+    expect(fixture.errors).toEqual([])
+  } finally { await fixture.dispose() }
+})
+
 it('application search keeps cursor editing and IME confirmation inside the input', async () => {
   const fixture = await menuFixture()
   const { page } = fixture
