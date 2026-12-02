@@ -778,6 +778,8 @@ it('glass surfaces follow the wallpaper plugin gate', async () => {
   const fixture = await menuFixture({ storage: { 'dsh-file-actions.settings.v1': JSON.stringify({ glass: 'on' }) } })
   const { page } = fixture
   try {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] })
     await page.evaluate(() => {
       document.body.setAttribute('data-we-glass-floaters', '')
       const root = document.documentElement.style
@@ -792,6 +794,8 @@ it('glass surfaces follow the wallpaper plugin gate', async () => {
     expect(await page.evaluate(() => document.documentElement.dataset.dfaGlass)).toBe('on')
     const filter = await menu.evaluate(el => getComputedStyle(el).backdropFilter || (getComputedStyle(el) as any).webkitBackdropFilter)
     expect(filter).toContain('blur')
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] })
+    await browserExpect(menu).toHaveCSS('backdrop-filter', 'none')
   } finally { await fixture.dispose() }
 })
 
@@ -806,5 +810,54 @@ it('glass can be switched off and the menu stays opaque', async () => {
     expect(await page.evaluate(() => document.documentElement.dataset.dfaGlass)).toBe('off')
     const filter = await menu.evaluate(el => getComputedStyle(el).backdropFilter || (getComputedStyle(el) as any).webkitBackdropFilter)
     expect(filter === 'none' || filter === '').toBe(true)
+  } finally { await fixture.dispose() }
+})
+
+it('relative directory actions use the projected root and preview labels keep their owning Session', async () => {
+  const fixture = await menuFixture({ state: {
+    workingDirectory: '/current', exists: ['/current/note.txt', '/other/notes.txt'],
+    dirs: { '/workspace/sub': [], '/current/sub': [] },
+  } })
+  const { page } = fixture
+  try {
+    await page.evaluate(() => {
+      const w = window as any
+      w.copied = []
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => w.copied.push(text) } })
+    })
+    await page.locator('#sub').click({ button: 'right' })
+    await page.locator('[data-dfa-item="copyPath"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).copied)).toEqual(['/current/sub'])
+    await page.locator('#preview [data-textpreview-path]').click({ button: 'right' })
+    await page.locator('[data-dfa-item="open"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.opens)).toEqual([{ path: '/other/notes.txt' }])
+    expect(await page.evaluate(() => (window as any).calls.requests)).toContainEqual({ id: 'other', path: 'notes.txt' })
+  } finally { await fixture.dispose() }
+})
+
+it('a document preview uses its exact filename and never substitutes a different file', async () => {
+  const fixture = await menuFixture({ state: {
+    exists: ['/other/notes.txt', '/other/notes.txt#L13', '/other/archive/docs/notes.txt'],
+    dirs: { '/other': [{ type: 'directory', name: 'archive' }],
+      '/other/archive': [{ type: 'directory', name: 'docs' }],
+      '/other/archive/docs': [{ type: 'file', name: 'notes.txt' }] },
+  } })
+  const { page } = fixture
+  try {
+    const preview = page.locator('#preview')
+    const label = preview.locator('[data-textpreview-path]')
+    await preview.evaluate(el => el.setAttribute('data-textpreview-url', 'dsh-resource://file/session/other/notes.txt%23L13'))
+    await label.evaluate(el => el.setAttribute('title', '/other/notes.txt#L13'))
+    await label.click({ button: 'right' })
+    await page.locator('[data-dfa-item="open"]').click()
+    expect(await page.evaluate(() => (window as any).calls.opens)).toEqual([{ path: '/other/notes.txt#L13' }])
+    await preview.evaluate(el => el.setAttribute('data-textpreview-url', 'dsh-resource://file/session/other/docs/notes.txt'))
+    await label.evaluate(el => el.setAttribute('title', '/other/docs/notes.txt'))
+    await label.click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-menu]')).toContainText('File not found')
+    const calls = await page.evaluate(() => (window as any).calls)
+    expect(calls.requests).toContainEqual({ id: 'other', path: '/other/docs/notes.txt' })
+    expect(calls.requests).not.toContainEqual({ id: 'other', path: '/other/archive/docs/notes.txt' })
+    expect(calls.opens).toEqual([{ path: '/other/notes.txt#L13' }])
   } finally { await fixture.dispose() }
 })

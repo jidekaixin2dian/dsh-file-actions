@@ -130,7 +130,7 @@ it('thumbnail eviction measures retained Blob bytes rather than short URL string
       const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL)
       URL.createObjectURL = blob => { const url = create(blob); w.blobs.set(url, blob.size); return url }
       URL.revokeObjectURL = url => { w.blobs.delete(url); revoke(url) }
-      w.ctx.remote.workspaceFiles.stat = async (_id, path) => ({ ok: true, value: { absolutePath: path, bytes: size, version: 'v1' } })
+      w.ctx.remote.workspaceFiles.stat = async (id, path) => ({ ok: true, value: { absolutePath: w.fixturePath(id, path), bytes: size, version: 'v1' } })
       w.ctx.remote.workspaceFiles.readBytes = async () => ({ ok: true, value: { data, eof: true } })
     })
     for (let index = 0; index < 10; index++) {
@@ -502,8 +502,8 @@ it('a large video still gets its first frame and an unusable preview stops reser
       const bytes = new Uint8Array(await (await fetch('/poster.mp4')).arrayBuffer())
       w.calls.ranges = []
       w.sizes = { promo: 56 * 1024 * 1024, huge: 200 * 1024 * 1024 }
-      w.ctx.remote.workspaceFiles.stat = async (_id: string, path: string) => ({
-        ok: true, value: { absolutePath: path, bytes: path.includes('huge') ? w.sizes.huge : w.sizes.promo, version: path },
+      w.ctx.remote.workspaceFiles.stat = async (id: string, path: string) => ({
+        ok: true, value: { absolutePath: w.fixturePath(id, path), bytes: path.includes('huge') ? w.sizes.huge : w.sizes.promo, version: w.fixturePath(id, path) },
       })
       w.ctx.remote.workspaceFiles.readBytes = async (_id: string, path: string, options: any) => {
         w.calls.ranges.push(options?.range || null)

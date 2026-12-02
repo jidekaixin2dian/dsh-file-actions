@@ -67,7 +67,8 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
       // This fixture serves only its known synthetic files, never arbitrary paths.
       // Windows runners may expose a short TEMP spelling (RUNNER~1) while the
       // Host returns its canonical long path. Compare filesystem identities.
-      if (!['active', 'other'].includes(args.id) || path.dirname(fs.realpathSync.native(args.path)) !== fs.realpathSync.native(host.workspace)
+      const candidate = path.resolve(host.workspace, args.path)
+      if (!['active', 'other'].includes(args.id) || path.dirname(fs.realpathSync.native(candidate)) !== fs.realpathSync.native(host.workspace)
         || !['preview.html','note.txt','large.txt','image.svg'].includes(path.basename(args.path))) throw new Error('fixture path rejected')
       calls.push(args)
       if (pending && args.op === 'stat') { pending = false; await new Promise<void>(resolve => { release = resolve }) }
