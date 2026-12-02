@@ -1,6 +1,8 @@
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 const hosts = {
+  '0.2.3-alpha.3': { tag: 'dsh-v0.2.3-alpha.3', sha: '841f76d3c51966375ebed9b25512ebce4ac02079', dir: '023-alpha3' },
+  '0.2.3-alpha.2': { tag: 'dsh-v0.2.3-alpha.2', sha: '4b399c39a6d1479cd84ca591b4d7c88e24d38a96', dir: '023-alpha2' },
   'rc.2': { tag: 'dsh-v0.2.1-rc.2', sha: '687f282e8625c6b8d11ff58211a90524be2e4317', dir: 'rc2' },
   'rc.3': { tag: 'dsh-v0.2.1-rc.3', sha: '1f81c047fc48fa190a683e469daa699857e9afe8', dir: 'rc3' },
   'rc.4': { tag: 'dsh-v0.2.1-rc.4', sha: '504a01a9578abc2c6f1fb896b1dc322c9fe24f66', dir: 'rc4' },

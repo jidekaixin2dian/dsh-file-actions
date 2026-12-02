@@ -57,6 +57,8 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
       <code id="reference" tabindex="0">note.txt</code>
       <pre><code id="fenced">fenced-only.txt</code></pre>
       <a id="link" href="https://example.com/docs">Documentation</a>
+      <div id="preview" data-textpreview-url="dsh-resource://file/session/other/notes.txt"><span data-textpreview-path>notes.txt</span></div>
+      <button id="sub" data-file-actions-path="./sub">sub</button>
       <div id="tree-row" class="row" role="button" title="C:/workspace/note.txt">note.txt</div>
       <div id="changed-card" data-changed-files data-single="true"><button id="changed-header" aria-describedby="changed-desc" aria-label="查看 note.txt 的改动"><span>已编辑 note.txt</span></button><span id="changed-desc" hidden>C:/workspace/changed-report.md</span></div>
       <div id="changed-multi" data-changed-files><button id="changed-row" aria-describedby="changed-row-desc" aria-label="查看 data.csv 的改动"><span>data.csv</span></button><span id="changed-row-desc" hidden>C:/workspace/changed-data.csv</span></div>
@@ -78,17 +80,25 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
       if (${JSON.stringify(Boolean(initial.apps))}) window.apps=${JSON.stringify(initial.apps || [])};
       if(!sessionStorage.getItem('dfa-fixture-seeded')){for(const [key,value] of Object.entries(${JSON.stringify(initial.storage || {})}))localStorage.setItem(key,value);sessionStorage.setItem('dfa-fixture-seeded','1')}
       window.uiLanguage="en";
+      window.fixtureRoot=id=>ctx.sessions.list.getSnapshot().projectionsBySession?.[id]?.values?.workingDirectory||ctx.sessions.list.getSnapshot().byId[id]?.cwd||'/workspace';
+      window.fixturePath=(id,path)=>/^[A-Za-z]:/u.test(path)||path.startsWith('/')||path.charCodeAt(0)===92
+        ?path:fixtureRoot(id)+'/'+(path.startsWith('./')?path.slice(2):path);
       window.ctx={get(name){return name==='slots'?window.slots:undefined},effect(fn){window.cleanup=fn()},sessions:{list:{getSnapshot:()=>({byId:{
-        active:{id:'active',cwd:'/workspace',retainedBy:{mainView:1}}}})}},remote:{
+        active:{id:'active',cwd:'/workspace',retainedBy:{mainView:1}},other:{id:'other',cwd:'/other'}},
+        projectionsBySession:{active:{values:{workingDirectory:state.workingDirectory}}}})}},remote:{
         session:{openWorkspacePath:async request=>{calls.opens.push(request);return {ok:true,value:{opened:true}}},
           workspacePathApplications:async(request)=>{calls.apps++;(calls.appsPaths??=[]).push(request&&request.path);if(state.delayApps)await new Promise(r=>window.releaseApps=r);
             return state.apps==='failed'?{ok:false,error:{code:'gateway/internal'}}:{ok:true,value:state.apps==='empty'?[]:apps}}},
-        workspaceFiles:{stat:async(id,path)=>{calls.stats++;calls.paths.push(path);
+        workspaceFiles:{stat:async(id,path)=>{calls.stats++;(calls.requests??=[]).push({id,path});
+          path=fixturePath(id,path);
+          calls.paths.push(path);
           if(state.exists!==undefined){const live=Array.isArray(state.exists)?state.exists:[state.exists];if(!live.includes(path))return {ok:false,error:{code:'workspace-file/not-found'}}}
           if((path.endsWith('missing.txt')&&state.missing)||path.endsWith('missing-prose.txt'))
             return {ok:false,error:{code:'workspace-file/not-found'}};
           return {ok:true,value:{absolutePath:path,bytes:32,version:'v1'}}},
           list:async(id,path,signal)=>{
+            const root=fixtureRoot(id);
+            path=path==='.'?root:fixturePath(id,path);
             calls.lists=(calls.lists||0)+1;
             if(state.failListOnce&&path==='/workspace'){state.failListOnce=false;return {ok:false,error:{code:'gateway/internal'}}}
             if(state.delayList&&path==='/workspace')await new Promise((resolve,reject)=>{
@@ -96,7 +106,7 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
               signal?.addEventListener('abort',()=>{state.listAborted=true;reject(new Error('aborted'))},{once:true});
             });
             return state.dirs&&state.dirs[path]
-              ?{ok:true,value:{path,entries:state.dirs[path],truncated:false}}
+              ?{ok:true,value:{path:path===root?'':path.slice(root.length+1),entries:state.dirs[path],truncated:false}}
               :{ok:false,error:{code:'workspace-file/not-found'}}},
           readBytes:async(id,path)=>{if(state.delayThumb)await new Promise(r=>{const w=window;w.thumbWaiters??=[];
               w.thumbWaiters.push(r);w.releaseThumb=()=>{w.thumbWaiters.splice(0).forEach(fn=>fn())}});

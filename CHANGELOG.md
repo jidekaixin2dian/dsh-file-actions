@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.25 — 2026-12-02
+
+### 中文
+
+- 支持 DSH 0.2.3-alpha.3。在文档预览标题上右键，可以直接操作预览所属会话的文件。
+- 相对引用由会话文件服务解析。切换工作目录后重新定位文件，文件的首选应用可以从相对引用保存。
+
+### English
+
+- Support DSH 0.2.3-alpha.3. Right-click a document preview title to open file actions in the session that owns the preview.
+- Resolve relative references through the session file service. Resolve them again after a working-directory change and save preferred apps from relative references.
+
 ## 0.1.24 — 2026-11-21
 
 ### 中文
