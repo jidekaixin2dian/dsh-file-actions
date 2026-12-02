@@ -855,6 +855,9 @@ it('a document preview uses its exact filename and never substitutes a different
     await label.evaluate(el => el.setAttribute('title', '/other/docs/notes.txt'))
     await label.click({ button: 'right' })
     await browserExpect(page.locator('[data-dfa-menu]')).toContainText('File not found')
-    expect(await page.evaluate(() => (window as any).calls.lists ?? 0)).toBe(0)
+    const calls = await page.evaluate(() => (window as any).calls)
+    expect(calls.requests).toContainEqual({ id: 'other', path: '/other/docs/notes.txt' })
+    expect(calls.requests).not.toContainEqual({ id: 'other', path: '/other/archive/docs/notes.txt' })
+    expect(calls.opens).toEqual([{ path: '/other/notes.txt#L13' }])
   } finally { await fixture.dispose() }
 })
