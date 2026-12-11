@@ -80,11 +80,21 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
       if (${JSON.stringify(Boolean(initial.apps))}) window.apps=${JSON.stringify(initial.apps || [])};
       if(!sessionStorage.getItem('dfa-fixture-seeded')){for(const [key,value] of Object.entries(${JSON.stringify(initial.storage || {})}))localStorage.setItem(key,value);sessionStorage.setItem('dfa-fixture-seeded','1')}
       window.uiLanguage="en";
+      const draftInput = {
+        state: { getSnapshot: () => ({ phase: state.draftPhase || 'plain' }) },
+        actions: { captureInsertion: () => ({ start: 4, end: 8, draftRev: state.draftRev || 1 }) },
+        insertQuote: (text, summary) => { (calls.quotes ??= []).push({ text, summary }); return true },
+        addReferences: refs => { (calls.references ??= []).push(...refs); return true },
+        focus: () => { calls.draftFocused = true },
+      };
+      const draftScope = { get: key => key === 'conversation' ? { input: { for: () => draftInput } } : undefined };
       window.fixtureRoot=id=>ctx.sessions.list.getSnapshot().projectionsBySession?.[id]?.values?.workingDirectory||ctx.sessions.list.getSnapshot().byId[id]?.cwd||'/workspace';
       window.fixturePath=(id,path)=>/^[A-Za-z]:/u.test(path)||path.startsWith('/')||path.charCodeAt(0)===92
         ?path:fixtureRoot(id)+'/'+(path.startsWith('./')?path.slice(2):path);
-      window.ctx={get(name){return name==='slots'?window.slots:undefined},effect(fn){window.cleanup=fn()},sessions:{list:{getSnapshot:()=>({byId:{
-        active:{id:'active',cwd:'/workspace',retainedBy:{mainView:1}},other:{id:'other',cwd:'/other'}},
+      window.ctx={get(name){return name==='slots'?window.slots:undefined},effect(fn){window.cleanup=fn()},sessions:{
+        scope:id=>state.draft&&id==='active'?draftScope:undefined,list:{getSnapshot:()=>({byId:{
+        active:{id:'active',cwd:'/workspace',retainedBy:{mainView:state.switchToOther?0:1}},
+        other:{id:'other',cwd:'/other',retainedBy:{mainView:state.switchToOther?1:0}}},
         projectionsBySession:{active:{values:{workingDirectory:state.workingDirectory}}}})}},remote:{
         session:{openWorkspacePath:async request=>{calls.opens.push(request);return {ok:true,value:{opened:true}}},
           workspacePathApplications:async(request)=>{calls.apps++;(calls.appsPaths??=[]).push(request&&request.path);if(state.delayApps)await new Promise(r=>window.releaseApps=r);
@@ -108,7 +118,15 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
             return state.dirs&&state.dirs[path]
               ?{ok:true,value:{path:path===root?'':path.slice(root.length+1),entries:state.dirs[path],truncated:false}}
               :{ok:false,error:{code:'workspace-file/not-found'}}},
-          readBytes:async(id,path)=>{if(state.delayThumb)await new Promise(r=>{const w=window;w.thumbWaiters??=[];
+          readBytes:async(id,path,options,signal)=>{
+            if(state.draft&&path.endsWith('note.txt')){
+              if(state.delayRead)await new Promise(resolve=>{
+                window.releaseRead=resolve;
+                signal?.addEventListener('abort',()=>{state.readAborted=true;resolve()},{once:true});
+              });
+              return {ok:true,value:{data:new TextEncoder().encode('alpha\\r\\nbeta\\r\\ngamma'),eof:true,version:'v1'}};
+            }
+            if(state.delayThumb)await new Promise(r=>{const w=window;w.thumbWaiters??=[];
               w.thumbWaiters.push(r);w.releaseThumb=()=>{w.thumbWaiters.splice(0).forEach(fn=>fn())}});
             const marker=path.includes('image2')?'#00ff00':'#ff0000';
             const svg='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="24"><rect width="40" height="24" fill="'+marker+'"/></svg>';

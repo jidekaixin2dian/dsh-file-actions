@@ -17,6 +17,7 @@ candidateFromEvent → locate / probe → VerifiedFileTarget
 | FileMenu | 菜单、应用子菜单、定位和输入；将预览交给独立视图 |
 | createReferencePreview / createLightbox | 各自的 DOM、键盘和销毁；关闭后把焦点交回菜单 |
 | dispatch / readTextTarget / readAllBytes | 用户动作、读取确认与版本检查；分块读取用明确 kind 分支 |
+| draftTarget / addToDraft | 只读当前主视图的 Session 输入框能力和绑定。文件用宿主原生引用，片段复用核实读取并校验草稿选区及版本 |
 | start | 连接上述单元、设置控制器与页面事件，在卸载时销毁各拥有者 |
 
 ReferenceCandidate 描述载体中的信息，VerifiedFileTarget 携带核实后的 Session、绝对路径和版本。查找结果区分 found、missing、ambiguous、incomplete、cancelled；分块读取区分 ok、changed、too-large、failed。宿主服务返回的原始数据不作为菜单状态传播。

@@ -2,7 +2,7 @@
 
 **Copy code with its source. Keep working from delivered files.**
 
-[中文](README.md) · [npm · 0.1.25](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.1.25) · [Marketplace](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [Download](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [Changelog](CHANGELOG.md)
+[中文](README.md) · [npm · 0.2.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.2.0) · [Marketplace](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [Download](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [Changelog](CHANGELOG.md)
 
 File Actions adds file and link actions to DeepSeek Harness (DSH) conversations. Right-click a code reference, delivery card or image to continue from what the agent has shown you.
 
@@ -16,6 +16,8 @@ File Actions adds file and link actions to DeepSeek Harness (DSH) conversations.
 ## Read the context, keep the source
 
 Right-click a reference such as `src/app.ts:42:7` or `notes.md#L42-L48` to preview its context. Copy the excerpt with its source, or copy just the referenced lines.
+
+Choose **Quote excerpt in draft** in the menu or preview to add the same lines and their source to the current draft. You can still copy excerpts larger than 16 KiB.
 
 ![Reference context and copying an excerpt with its source](assets/preview-reference.png)
 
@@ -39,7 +41,7 @@ Choose the full or compact menu, set the number of surrounding context lines, an
 
 ## Install and update
 
-Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH rc.2 / rc.3 / rc.4 / rc.5 / 0.2.2-alpha.3 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.2.3-alpha.3.
+Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH 0.2.2-rc.5 and 0.2.3-alpha.4.
 
 Search for **dsh-file-actions** in the marketplace and verify author **jidekaixin2dian**. Existing users can check updates under installed plugins. Catalog and registry mirrors may take time to refresh.
 
@@ -91,7 +93,7 @@ Open **File Actions** in the DSH settings sidebar (**文件操作** in Chinese);
 
 Changes take effect immediately and persist in this browser or Desktop client. Resetting menu and preview defaults retains preferred applications. Preferences do not change system defaults or sync automatically to other clients.
 
-Use **Project and feedback** at the bottom of settings to visit this plugin's GitHub repository or report an issue. Ideas and suggestions are welcome.
+Open the GitHub project or report an issue using the links at the top of settings.
 
 ## Boundaries
 

@@ -2,7 +2,7 @@
 
 **代码引用连同来源一起带走，交付文件右键就能接着用。**
 
-[English](README.en.md) · [npm · 0.1.25](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.1.25) · [插件市场](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [下载](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [更新记录](CHANGELOG.md)
+[English](README.en.md) · [npm · 0.2.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.2.0) · [插件市场](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [下载](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [更新记录](CHANGELOG.md)
 
 File Actions 为 DeepSeek Harness（DSH）里的文件引用提供右键菜单。从代码行号、交付卡片或图片进入，直接查看上下文、选择应用、预览、定位和复制。
 
@@ -16,6 +16,8 @@ File Actions 为 DeepSeek Harness（DSH）里的文件引用提供右键菜单�
 ## 看上下文，也带走来源
 
 右键 `src/app.ts:42:7` 或 `notes.md#L42-L48`，选择「查看引用上下文」。看懂以后，用「复制片段及来源」带走引用行、相对路径和行号；也可以只复制引用行。
+
+选「引用片段到输入框」，可以把相同的内容加入当前会话草稿。也可以在上下文预览里点这个按钮。超过 16 KiB 的片段可继续复制。
 
 ![引用上下文与带来源复制](assets/preview-reference.png)
 
@@ -39,7 +41,7 @@ File Actions 为 DeepSeek Harness（DSH）里的文件引用提供右键菜单�
 
 ## 安装与更新
 
-需要 **DSH >=0.2.1-rc.2、Node >=24**；持续验证 DSH rc.2 / rc.3 / rc.4 / rc.5 / 0.2.2-alpha.3 / 0.2.2-rc.1 / 0.2.2-rc.5 / 0.2.3-alpha.3。
+需要 **DSH >=0.2.1-rc.2、Node >=24**。持续验证 DSH 0.2.2-rc.5 和 0.2.3-alpha.4。
 
 在插件市场搜索 **dsh-file-actions**，确认作者为 **jidekaixin2dian** 后安装；已有用户在「已安装」中检查更新。市场数据与 npm 镜像可能有同步延迟。
 
@@ -93,11 +95,12 @@ dsh plugin --profile web remove @jidekaixin2dian/dsh-file-actions
 
 修改立即生效，并保留在当前浏览器或 Desktop 客户端。恢复菜单与预览默认设置不会清除首选应用；这些偏好不会修改系统默认应用，也不会自动同步到其他客户端。
 
-页尾的「项目与反馈」可打开本插件的 GitHub 项目或新建反馈；欢迎提出问题和改进想法。
+页首可打开 GitHub 项目或反馈问题。
 
 ## 使用边界
 
 - 打开与定位沿用 DSH 官方接口和路径授权；应用列表取决于系统关联。失效关联可能导致列表不可用，插件不会修改注册表。
+- 草稿动作只在文件属于当前会话且宿主输入框支持对应能力时出现。DSH 0.2.2-rc.5 支持引用片段，0.2.3-alpha.4 还支持「引用文件到输入框」。加入草稿后由你决定何时发送。
 - 复制内容与引用行仅支持 **有效 UTF-8、文件最大 2 MiB**。引用行按整行复制，保留所选行之间的原始换行；列号不裁剪内容。工作区外复制或引用上下文预览需要先明确确认；确认不可用时取消读取。
 - 另存为和浏览器预览最多读取 **64 MiB**，分块内容不一致时中止；不是文件系统原子快照。
 - HTML / SVG 默认静态预览并阻止脚本和外部资源。仅在信任文件后启用脚本与联网；预览仍与 DSH 页面隔离。相对资源可能不可用，点击文件内链接属于主动导航。

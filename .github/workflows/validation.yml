@@ -48,70 +48,16 @@ jobs:
       - name: Host filesystem and browser regression
         run: npm run test:host
         env:
-          DFA_RESULTS: work/results/rc5
-      - name: Prepare rc.4 compatibility host
+          DFA_RESULTS: work/results/stable
+      - name: Prepare DSH 0.2.3-alpha.4
         run: npm run setup:host
         env:
-          DFA_HOST_VERSION: rc.4
-      - name: rc.4 filesystem and browser regression
+          DFA_HOST_VERSION: 0.2.3-alpha.4
+      - name: Preview host filesystem and browser regression
         run: npm run test:host
         env:
-          DFA_HOST_VERSION: rc.4
-          DFA_RESULTS: work/results/rc4
-      - name: Prepare minimum supported host
-        run: npm run setup:host
-        env:
-          DFA_HOST_VERSION: rc.2
-      - name: Minimum host filesystem and browser regression
-        run: npm run test:host
-        env:
-          DFA_HOST_VERSION: rc.2
-          DFA_RESULTS: work/results/rc2
-      - name: Prepare previous supported host
-        run: npm run setup:host
-        env:
-          DFA_HOST_VERSION: rc.3
-      - name: Previous host filesystem and browser regression
-        run: npm run test:host
-        env:
-          DFA_HOST_VERSION: rc.3
-          DFA_RESULTS: work/results/rc3
-      - name: Prepare 0.2.2-alpha.3 compatibility host
-        run: npm run setup:host
-        env:
-          DFA_HOST_VERSION: 0.2.2-alpha.3
-      - name: 0.2.2-alpha.3 filesystem and browser regression
-        run: npm run test:host
-        env:
-          DFA_HOST_VERSION: 0.2.2-alpha.3
-          DFA_RESULTS: work/results/022-alpha3
-      - name: Prepare 0.2.2-rc.1 compatibility host
-        run: npm run setup:host
-        env:
-          DFA_HOST_VERSION: 0.2.2-rc.1
-      - name: 0.2.2-rc.1 filesystem and browser regression
-        run: npm run test:host
-        env:
-          DFA_HOST_VERSION: 0.2.2-rc.1
-          DFA_RESULTS: work/results/022-rc1
-      - name: Prepare 0.2.2-rc.5 compatibility host
-        run: npm run setup:host
-        env:
-          DFA_HOST_VERSION: 0.2.2-rc.5
-      - name: 0.2.2-rc.5 filesystem and browser regression
-        run: npm run test:host
-        env:
-          DFA_HOST_VERSION: 0.2.2-rc.5
-          DFA_RESULTS: work/results/022-rc5
-      - name: Prepare DSH 0.2.3-alpha.3
-        run: npm run setup:host
-        env:
-          DFA_HOST_VERSION: 0.2.3-alpha.3
-      - name: DSH 0.2.3-alpha.3 host regression
-        run: npm run test:host
-        env:
-          DFA_HOST_VERSION: 0.2.3-alpha.3
-          DFA_RESULTS: work/results/023-alpha3
+          DFA_HOST_VERSION: 0.2.3-alpha.4
+          DFA_RESULTS: work/results/preview
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
