@@ -13,7 +13,7 @@ test('a missing host checkout asks for setup:host instead of crashing', async ()
   delete process.env.DFA_HOST_VERSION
   process.env.DFA_HOST = 'work/hosts/does-not-exist'
   const host = await import(`../scripts/host.mjs?case=missing`)
-  assert.equal(host.version, 'rc.5')
-  assert.equal(host.tag, 'dsh-v0.2.1-rc.5')
+  assert.equal(host.version, '0.2.2-rc.5')
+  assert.equal(host.tag, 'dsh-v0.2.2-rc.5')
   assert.throws(() => host.checkHost(), /Run npm run setup:host/)
 })

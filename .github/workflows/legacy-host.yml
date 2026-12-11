@@ -1,0 +1,48 @@
+name: Legacy host compatibility
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: DSH host (rc.2 through rc.5 refer to 0.2.1)
+        type: choice
+        required: true
+        default: 0.2.2-rc.1
+        options:
+          - rc.2
+          - rc.3
+          - rc.4
+          - rc.5
+          - 0.2.2-alpha.3
+          - 0.2.2-rc.1
+          - 0.2.3-alpha.3
+      runner:
+        description: Operating system
+        type: choice
+        required: true
+        default: windows-latest
+        options: [windows-latest, ubuntu-latest]
+
+permissions:
+  contents: read
+jobs:
+  legacy:
+    runs-on: ${{ inputs.runner }}
+    env:
+      DFA_HOST_VERSION: ${{ inputs.host }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: npm install --global pnpm@11.28.5 --ignore-scripts
+      - run: npm run setup:host
+      - if: runner.os == 'Linux'
+        run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:host
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: legacy-host-${{ inputs.host }}-${{ inputs.runner }}
+          path: work/results/

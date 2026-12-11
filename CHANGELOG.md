@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-12-10
+
+### 中文
+
+- 右键带行号的文件引用，可把指定行、路径和行号加入当前输入框。也可以先「查看引用上下文」，确认后再加入草稿。草稿原有内容会保留。
+- 在提供原生文件引用接口的宿主上，右键工作区文件可插入文件引用。DSH 0.2.3-alpha.4 支持这项操作。
+- 右侧会话中的文件路径按该会话工作区解析。两个会话有同名文件时，右键会指向正确的文件。
+- 项目和反馈入口移到设置页顶部。持续回归覆盖 DSH 0.2.2-rc.5 和 0.2.3-alpha.4，旧宿主可单独运行兼容检查。
+
+### English
+
+- Right-click a file reference with line numbers to quote the cited lines and their source in the active draft. The preview can insert the same quote after you review it. Existing draft text stays in place.
+- Right-click a workspace file to insert a file reference on hosts with the native file insertion API. DSH 0.2.3-alpha.4 supports this action.
+- File paths in a side conversation resolve in that conversation's workspace, including when the main conversation has a file with the same name.
+- Project and feedback links are at the top of settings. Continuous checks cover DSH 0.2.2-rc.5 and 0.2.3-alpha.4. Legacy hosts have an on-demand workflow.
+
 ## 0.1.25 — 2026-12-02
 
 ### 中文

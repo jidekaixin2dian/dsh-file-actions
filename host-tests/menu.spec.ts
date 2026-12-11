@@ -3,6 +3,71 @@ import { expect as browserExpect } from '@playwright/test'
 import { menuFixture } from './fixtures/menu.ts'
 import path from 'node:path'
 
+it('one menu can add a file or a verified excerpt to the active draft', async () => {
+  const fixture = await menuFixture({ state: { draft: true } })
+  const { page } = fixture
+  try {
+    await page.locator('#note').evaluate(el => { el.dataset.fileActionsPath = 'notes draft.txt' })
+    await page.locator('#note').click({ button: 'right' })
+    const add = page.locator('[data-dfa-item="addToDraft"]')
+    await browserExpect(add).toContainText('Add file reference to draft')
+    await add.click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.references)).toEqual([
+      { source: 'reference', ref: '@"/workspace/notes draft.txt"', clipboardText: '@"/workspace/notes draft.txt"', label: 'notes draft.txt', appearance: 'file' },
+    ])
+    await page.locator('#reference').evaluate(el => { el.textContent = 'note.txt#L2-L3' })
+    await page.locator('#reference').click({ button: 'right' })
+    await browserExpect(add).toContainText('Quote excerpt in draft')
+    await page.locator('[data-dfa-item="referencePreview"]').click()
+    const preview = page.getByRole('dialog', { name: 'View reference context' })
+    await browserExpect(preview).toBeVisible()
+    await preview.getByRole('button', { name: 'Quote excerpt in draft' }).click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.quotes)).toMatchObject([
+      { text: ['/workspace/note.txt#L2-L3', '', '```', 'beta\r\ngamma', '```'].join('\n'),
+        summary: { title: 'note.txt', body: 'beta\r\ngamma' } },
+    ])
+    expect(await page.evaluate(() => (window as any).calls.draftFocused)).toBe(true)
+    await page.locator('#preview [data-textpreview-path]').click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-item="copyPath"]')).toBeVisible()
+    await browserExpect(add).toHaveCount(0)
+    await page.locator('#reference').evaluate(el => {
+      const childChat = document.createElement('section')
+      childChat.dataset.conversationSession = 'other'
+      el.after(childChat)
+      childChat.append(el)
+    })
+    await page.locator('#reference').click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-item="referencePreview"]')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.requests.at(-1))).toEqual({ id: 'other', path: 'note.txt' })
+    await browserExpect(add).toHaveCount(0)
+  } finally { await fixture.dispose() }
+})
+
+it('a pending excerpt never changes a draft after the editor changes or the menu closes', async () => {
+  const fixture = await menuFixture({ state: { draft: true, delayRead: true } })
+  const { page } = fixture
+  try {
+    const reference = page.locator('#reference')
+    await reference.evaluate(el => { el.textContent = 'note.txt#L2' })
+    const quote = page.locator('[data-dfa-item="addToDraft"]')
+    await reference.click({ button: 'right' })
+    await quote.click()
+    await expect.poll(() => page.evaluate(() => typeof (window as any).releaseRead)).toBe('function')
+    await page.evaluate(() => {
+      const w = window as any
+      w.state.draftRev = 2
+      w.releaseRead()
+      w.releaseRead = undefined
+    })
+    await expect.poll(() => page.evaluate(() => (window as any).toastLog)).toContain('The draft changed. Select the reference again.')
+    await quote.click()
+    await expect.poll(() => page.evaluate(() => typeof (window as any).releaseRead)).toBe('function')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => page.evaluate(() => (window as any).state.readAborted)).toBe(true)
+    expect(await page.evaluate(() => (window as any).calls.quotes || [])).toEqual([])
+  } finally { await fixture.dispose() }
+})
+
 it('application search keeps cursor editing and IME confirmation inside the input', async () => {
   const fixture = await menuFixture()
   const { page } = fixture

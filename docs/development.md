@@ -14,9 +14,9 @@ npm run test:host
 npm run pack:check
 ```
 
-默认固定宿主为 DSH **0.2.1-rc.5**（`b830ec950faba0a46dda564be3e2d854afed94f1`）；`DFA_HOST_VERSION=rc.2` 验证最低支持版本（`687f282e8625c6b8d11ff58211a90524be2e4317`），`rc.3` / `rc.4` 覆盖旧宿主，`0.2.2-alpha.3` / `0.2.2-rc.1` / `0.2.2-rc.5` 覆盖 0.2.2 系列（含统一右键菜单与 `settings.section.icon` 槽位）。`DFA_HOST` 可复用对应 commit 的干净 checkout。Windows 使用 headless Edge；Linux 先运行 `npx --no-install playwright install --with-deps chromium`。CI 在两种系统中分别覆盖 rc.2/rc.3/rc.4/rc.5/0.2.2-alpha.3/0.2.2-rc.1/0.2.2-rc.5。插件仍无运行时依赖、无构建步骤。
+默认宿主为 **0.2.2-rc.5**。CI 在 Windows 和 Linux 上同时验证默认宿主与 **0.2.3-alpha.4**。可在 Actions 手动运行 **Legacy host compatibility**，或通过 `DFA_HOST_VERSION` 选择脚本已固定的旧宿主。最低支持版本选择 `rc.2`（0.2.1-rc.2）。`DFA_HOST` 可复用同一 commit 的干净 checkout。Windows 使用无界面的 Edge，Linux 先运行 `npx --no-install playwright install --with-deps chromium`。
 
-浏览器套件把实际 client bundle 与真实 WorkspaceFiles 接到合成文件引用上，检查会话身份、预览脚本隔离、真实 3 MiB 下载及卸载行为；另用确定性 Remote 响应检查右键回退、首选应用、异步菜单稳定性、搜索和大字号。这不是完整 Desktop 或外部应用启动验收。可选完整 Web 驱动和历史断言计数见 [test-e2e](../test-e2e/README.md)。
+浏览器套件把实际 client bundle 与真实 WorkspaceFiles 接到合成文件引用上，检查会话身份、预览脚本隔离、真实 3 MiB 下载及卸载行为。确定性夹具覆盖右键、首选应用、引用到草稿及过期请求。完整 Web 驱动见 [test-e2e](../test-e2e/README.md)。
 
 一批修改走一个 PR。完整 CI 仅在面向 main 的 PR 和 main 提交运行；同一 PR 的新提交会取消过期检查，tag 不重复运行整套测试，Release 仍执行归档完整性校验。
 
@@ -39,9 +39,9 @@ npm run test:host
 npm run pack:check
 ```
 
-The default pinned host is DSH **0.2.1-rc.5** (`b830ec950faba0a46dda564be3e2d854afed94f1`). Set `DFA_HOST_VERSION=rc.2` to verify the minimum supported host (`687f282e8625c6b8d11ff58211a90524be2e4317`); `rc.3` / `rc.4` cover the older hosts, and `0.2.2-alpha.3` / `0.2.2-rc.1` / `0.2.2-rc.5` cover the 0.2.2 line (including the unified context menu and the `settings.section.icon` slot). `DFA_HOST` can reuse the matching clean checkout. Windows uses headless Edge; Linux needs `npx --no-install playwright install --with-deps chromium`. CI covers rc.2/rc.3/rc.4/rc.5/0.2.2-alpha.3/0.2.2-rc.1/0.2.2-rc.5 on both systems. The plugin still has no runtime dependencies or build step.
+The default host is **0.2.2-rc.5**. CI covers it and **0.2.3-alpha.4** on Windows and Linux. Run **Legacy host compatibility** from Actions or select a pinned older host with `DFA_HOST_VERSION`. Use `rc.2` for the minimum supported host (0.2.1-rc.2). `DFA_HOST` can reuse the matching clean checkout. Windows uses headless Edge. Linux needs `npx --no-install playwright install --with-deps chromium`.
 
-The browser suite uses the actual client bundle and real WorkspaceFiles over synthetic references. It checks Session identity, sandboxed script isolation, a real 3 MiB download and unload behavior. A separate browser suite uses deterministic Remote responses for native-menu fallback, preferences, asynchronous stability, search and large text. This is not a complete Desktop or OS application-launch test. Optional full-Web drivers and historical assertion counts are documented in [test-e2e](../test-e2e/README.md).
+The browser suite uses the actual client bundle and real WorkspaceFiles over synthetic references. It checks Session identity, sandboxed script isolation, a real 3 MiB download and unloading. Deterministic fixtures cover menu actions, application preferences, draft insertion and stale requests. See [test-e2e](../test-e2e/README.md) for full-Web drivers.
 
 Use one PR per change set. Full CI runs for PRs targeting main and pushes to main. New commits cancel obsolete checks for the same PR; tags do not repeat the full suite, while Releases retain archive integrity checks.
 
