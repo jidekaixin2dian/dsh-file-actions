@@ -4,9 +4,47 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { chromium } from '@playwright/test'
 import { listenSafe } from '../server.ts'
+import { contextMenuActions, menuRegistryScript, menuTimeoutIsGetter, remoteMethods } from './host-contract.ts'
 
-export async function menuFixture(initial: { state?: Record<string, unknown>; apps?: Array<{ id: string; name: string }>; settings?: boolean; storage?: Record<string, string> } = {}) {
+/** One modeled Host row: `[id, label, extra]`; `extra.children` nests the same shape. */
+export type HostRow = [id: string, label: string, extra?: { icon?: unknown; danger?: boolean; children?: HostRow[] }]
+export type HostContribution = { id: string; target: string; order: number; actions: HostRow[] }
+
+/**
+ * The Host's own rows for the four menu targets this plugin resolves, with the
+ * ids and labels its packages declare. The contract spec checks this table
+ * against the pinned Host's source, so a renamed action fails there first.
+ */
+export const HOST_MENU: HostContribution[] = [
+  { id: 'open-in-app.file', target: 'file', order: 100, actions: [
+    ['sidebar', 'Open in sidebar'], ['float', 'Open in floating panel'], ['reveal', 'Show in folder'],
+    ['open', 'Open in WPS PDF', { icon: { key: 'open-in-app.application', src: 'data:image/png;base64,AA==' } }],
+    ['copyPath', 'Copy file path'],
+  ] },
+  { id: 'file-actions.file', target: 'file', order: 200, actions: [['copyImage', 'Copy image'], ['download', 'Download'], ['saveAs', 'Save as…']] },
+  { id: 'reference.file', target: 'file', order: 300, actions: [['addToChat', 'Add to chat']] },
+  { id: 'file-actions.image', target: 'image', order: 100, actions: [['copy', 'Copy image'], ['download', 'Download'], ['saveAs', 'Save as…']] },
+  { id: 'open-in-app.image', target: 'image', order: 200, actions: [['reveal', 'Show in folder']] },
+  { id: 'open-in-app.directory', target: 'directory', order: 100, actions: [['reveal', 'Show in folder'], ['copyPath', 'Copy directory path']] },
+  { id: 'open-in-app.url', target: 'url', order: 100, actions: [['sidebar', 'Open in sidebar'], ['external', 'Open in default browser'], ['copy', 'Copy link']] },
+]
+
+export async function menuFixture(initial: { state?: Record<string, unknown>; apps?: Array<{ id: string; name: string }>; settings?: boolean; storage?: Record<string, string>
+  /** Mount the Host's own context-menu service with `HOST_MENU`, unless a table is given. */
+  native?: boolean | HostContribution[] } = {}) {
   const client = fs.readFileSync(path.join(process.env.DFA_PROJECT!, 'lib/client.js'), 'utf8')
+  // Native file operations and menu rows exist only where the pinned Host
+  // declares them, so the page cannot answer something the product's Host lacks.
+  const remotes = remoteMethods()
+  const remoteShape = { session: remotes.session ?? [], desktopFiles: remotes.desktopFiles ?? null }
+  const declaredMenu = contextMenuActions()
+  const native = !initial.native ? null : initial.native === true
+    // The modeled table covers several Host lines; each Host mounts its own share of it.
+    ? HOST_MENU.filter(contribution => declaredMenu[contribution.id]).map(contribution => ({ ...contribution,
+      actions: contribution.actions.filter(([id]) => declaredMenu[contribution.id]!.actions.includes(id)) }))
+    : initial.native
+  const hostMenu = native ? menuRegistryScript() : null
+  if (native && !hostMenu) throw new Error('This pinned Host has no unified context menu')
   let settingsBoot = ''
   if (initial.settings) {
     const build = createRequire(fs.realpathSync(path.join(process.cwd(), 'node_modules/tsx/package.json')))('esbuild').buildSync
@@ -66,9 +104,42 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
       <button id="media-image" type="button"><img id="media-img" src="/api/file?path=C%3A%5Cworkspace%5Cmedia-report.png" alt="media-report.png"></button></div>
       ${initial.settings ? '<section role="dialog" aria-label="Settings fixture"><nav id="settings-nav"><button id="other-section"><svg width="16" height="16"><circle cx="8" cy="8" r="6" /></svg><span>Other settings</span></button></nav><div id="settings"></div></section>' : '<div id="settings"></div>'}<script>${settingsBoot.replaceAll('</script', '<\/script')}</script>
       <script>window.__ModuleLoader__={load(def){window.plugin=def.factory(name=>{if(name==='react')return window.React;throw Error(name)})}};</script>
+      ${hostMenu ? `<script>${hostMenu}</script>` : ''}
       <script src="/client.js"></script><script>
       window.state={missing:true,apps:'ready',delayApps:false,delayThumb:false};
       window.calls={opens:[],apps:0,stats:0,paths:[]}; window.lastPrevented=null;
+      // Native file operations exist only where the pinned Host declares them
+      // (remoteShape). A call to a method the Host removed is a TypeError here,
+      // exactly as it is in the product.
+      const remoteShape=${JSON.stringify(remoteShape)};
+      const declared=(methods,names)=>Object.fromEntries(names.filter(name=>name in methods).map(name=>[name,methods[name]]));
+      const openNative=async request=>{calls.opens.push(request);return {ok:true,value:{opened:true}}};
+      const queryApplications=async request=>{calls.apps++;(calls.appsPaths??=[]).push(request&&request.path);if(state.delayApps)await new Promise(r=>window.releaseApps=r);
+        return state.apps==='failed'?{ok:false,error:{code:'gateway/internal'}}:{ok:true,value:state.apps==='empty'?[]:apps}};
+      const desktopFiles=remoteShape.desktopFiles?declared({open:openNative,applications:queryApplications,
+        canOpen:async()=>({ok:true,value:state.desktop!==false})},remoteShape.desktopFiles):undefined;
+      ${native ? `
+      if(!window.HostMenuRegistry)throw new Error('the Host menu registry script did not load');
+      // The Host's context-menu service over its real registry. Each modeled row
+      // records the target it was resolved for and, when chosen, that it ran.
+      const hostNotices=window.hostNotices=[];
+      const registry=new window.HostMenuRegistry(text=>hostNotices.push({text,failure:true}),${menuTimeoutIsGetter() ? '() => state.menuTimeoutMs' : 'undefined'});
+      window.hostMenu={register:input=>registry.register(input),resolve:target=>registry.resolve(target),
+        notify:(text,success)=>hostNotices.push({text,success})};
+      const hostRow=([id,label,extra],path)=>({id,label,...(extra||{}),disabled:state.hostMenuDisabled===true,
+        ...(extra&&extra.children?{children:extra.children.map(child=>hostRow(child,path+'/'+id))}:{}),
+        run:()=>{(calls.hostActions??=[]).push(path+'/'+id);hostMenu.notify('host: '+id,true)}});
+      for(const contribution of ${JSON.stringify(native)}) hostMenu.register({
+        id:contribution.id,target:contribution.target,order:contribution.order,
+        resolve:async(value,signal)=>{
+          signal?.addEventListener('abort',()=>{calls.hostAborted=(calls.hostAborted||0)+1},{once:true});
+          (calls.hostTargets??=[]).push({id:contribution.id,kind:contribution.target,value});
+          // Releasing answers every provider still waiting, as one Host answer would.
+          if(state.delayHostMenu)await new Promise(release=>{(window.hostMenuWaiters??=[]).push(release);
+            window.releaseHostMenu=()=>window.hostMenuWaiters.splice(0).forEach(fn=>fn())});
+          if(state.hostMenuFailed)throw new Error('host provider failed');
+          return contribution.actions.map(action=>hostRow(action,contribution.id));
+        }});` : ''}
       // Success toasts hide after 1.8s; a runner stall can outlive that window,
       // so record every toast text as it appears and assert against the log.
       window.toastLog=[];
@@ -91,14 +162,13 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
       window.fixtureRoot=id=>ctx.sessions.list.getSnapshot().projectionsBySession?.[id]?.values?.workingDirectory||ctx.sessions.list.getSnapshot().byId[id]?.cwd||'/workspace';
       window.fixturePath=(id,path)=>/^[A-Za-z]:/u.test(path)||path.startsWith('/')||path.charCodeAt(0)===92
         ?path:fixtureRoot(id)+'/'+(path.startsWith('./')?path.slice(2):path);
-      window.ctx={get(name){return name==='slots'?window.slots:undefined},effect(fn){window.cleanup=fn()},sessions:{
+      window.ctx={get(name){return name==='slots'?window.slots:name==='remote.desktopFiles'?desktopFiles:name==='contextMenus'?window.hostMenu:undefined},effect(fn){window.cleanup=fn()},sessions:{
         scope:id=>state.draft&&id==='active'?draftScope:undefined,list:{getSnapshot:()=>({byId:{
         active:{id:'active',cwd:'/workspace',retainedBy:{mainView:state.switchToOther?0:1}},
         other:{id:'other',cwd:'/other',retainedBy:{mainView:state.switchToOther?1:0}}},
         projectionsBySession:{active:{values:{workingDirectory:state.workingDirectory}}}})}},remote:{
-        session:{openWorkspacePath:async request=>{calls.opens.push(request);return {ok:true,value:{opened:true}}},
-          workspacePathApplications:async(request)=>{calls.apps++;(calls.appsPaths??=[]).push(request&&request.path);if(state.delayApps)await new Promise(r=>window.releaseApps=r);
-            return state.apps==='failed'?{ok:false,error:{code:'gateway/internal'}}:{ok:true,value:state.apps==='empty'?[]:apps}}},
+        session:declared({openWorkspacePath:openNative,workspacePathApplications:queryApplications},remoteShape.session),
+        ...(desktopFiles?{desktopFiles}:{}),
         workspaceFiles:{stat:async(id,path)=>{calls.stats++;(calls.requests??=[]).push({id,path});
           path=fixturePath(id,path);
           calls.paths.push(path);
@@ -132,6 +202,10 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
             const svg='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="24"><rect width="40" height="24" fill="'+marker+'"/></svg>';
             return {ok:true,value:{data:new TextEncoder().encode(svg),eof:true}}}
         }}};if(window.slots)ctx.locale={language:{getSnapshot:()=>window.uiLanguage}};plugin.apply(ctx);
+      // Test hook: whichever native carrier the Host declares reports a failed open.
+      window.failOpens=()=>{const fail=async request=>{calls.opens.push(request);return {ok:false}};
+        if(ctx.remote.session.openWorkspacePath)ctx.remote.session.openWorkspacePath=fail;
+        if(ctx.remote.desktopFiles)ctx.remote.desktopFiles.open=fail};
       </script></body></html>`)
   })
   await listenSafe(server)

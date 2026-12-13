@@ -2,7 +2,7 @@
 
 **代码引用连同来源一起带走，交付文件右键就能接着用。**
 
-[English](README.en.md) · [npm · 0.2.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.2.0) · [插件市场](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [下载](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [更新记录](CHANGELOG.md)
+[English](README.en.md) · [npm · 0.3.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.3.0) · [插件市场](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [下载](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [更新记录](CHANGELOG.md)
 
 File Actions 为 DeepSeek Harness（DSH）里的文件引用提供右键菜单。从代码行号、交付卡片或图片进入，直接查看上下文、选择应用、预览、定位和复制。
 
@@ -19,17 +19,21 @@ File Actions 为 DeepSeek Harness（DSH）里的文件引用提供右键菜单�
 
 选「引用片段到输入框」，可以把相同的内容加入当前会话草稿。也可以在上下文预览里点这个按钮。超过 16 KiB 的片段可继续复制。
 
+带行号的引用还可以选「在侧边栏打开」，侧栏直接停在引用的那一行；「在浮窗中打开」把文件放进浮动面板，边聊边看。这两项由 DSH 提供，0.2.2 起可用。
+
 ![引用上下文与带来源复制](assets/preview-reference.png)
 
 ## 交付文件直接接着用
 
 在对话文件引用或「已编辑」变更卡片上右键，选择应用、在文件管理器中定位，或复制路径、文件名与内容。「打开方式」可以搜索系统关联应用，并按文件类型收藏首选。
 
+DSH 0.2.2 起，菜单会把 DSH 自己的操作一并带进来：「在侧边栏打开」「使用默认应用打开」「在文件夹显示」「下载」「另存为…」，0.2.3-alpha.4 起还有「添加到对话」。与插件原有行含义相同的只保留一条，由 DSH 的那一行执行；「引用片段到输入框」带入的是引用行，和「添加到对话」不同，两者并存。
+
 ![交付文件菜单与首选应用](assets/preview-apps.png)
 
 ## 图片和视频，先看再处理
 
-图片引用可以显示缩略图并放大查看；视频引用可以提取预览帧。需要继续查看时，用「在浏览器中打开」预览支持的文档、图片或媒体，也可另存到本地。
+图片引用可以显示缩略图并放大查看；视频引用可以提取预览帧。需要继续查看时，用「在浏览器中打开」预览支持的文档、图片或媒体，也可下载到本地。
 
 ![图片预览和文件操作](assets/preview-media.png)
 
@@ -41,7 +45,7 @@ File Actions 为 DeepSeek Harness（DSH）里的文件引用提供右键菜单�
 
 ## 安装与更新
 
-需要 **DSH >=0.2.1-rc.2、Node >=24**。持续验证 DSH 0.2.2-rc.5 和 0.2.3-alpha.4。
+需要 **DSH >=0.2.1-rc.2、Node >=24**。持续验证 DSH 0.2.2-rc.5、0.2.3-alpha.4 和 0.3.0-rc.1。
 
 在插件市场搜索 **dsh-file-actions**，确认作者为 **jidekaixin2dian** 后安装；已有用户在「已安装」中检查更新。市场数据与 npm 镜像可能有同步延迟。
 
@@ -101,13 +105,16 @@ dsh plugin --profile web remove @jidekaixin2dian/dsh-file-actions
 
 - 打开与定位沿用 DSH 官方接口和路径授权；应用列表取决于系统关联。失效关联可能导致列表不可用，插件不会修改注册表。
 - 草稿动作只在文件属于当前会话且宿主输入框支持对应能力时出现。DSH 0.2.2-rc.5 支持引用片段，0.2.3-alpha.4 还支持「引用文件到输入框」。加入草稿后由你决定何时发送。
+- 「在侧边栏打开」「下载」这类 DSH 自己的行由 DSH 执行并提示，能否使用也由 DSH 决定：例如「使用默认应用打开」在 DSH 找不到该类型的默认应用时置灰，远程浏览器里连不上本机桌面时「在文件夹显示」也会置灰。
 - 复制内容与引用行仅支持 **有效 UTF-8、文件最大 2 MiB**。引用行按整行复制，保留所选行之间的原始换行；列号不裁剪内容。工作区外复制或引用上下文预览需要先明确确认；确认不可用时取消读取。
 - 另存为和浏览器预览最多读取 **64 MiB**，分块内容不一致时中止；不是文件系统原子快照。
 - HTML / SVG 默认静态预览并阻止脚本和外部资源。仅在信任文件后启用脚本与联网；预览仍与 DSH 页面隔离。相对资源可能不可用，点击文件内链接属于主动导航。
-- 编辑器打开暂不跳到行列位置；另存为使用浏览器下载行为。插件用于 DSH 图形 / Web 界面，终端界面不适用。
+- 外部编辑器打开暂不跳到行列位置；带行号的引用可以用「在侧边栏打开」定位到那一行。另存为使用浏览器下载行为。插件用于 DSH 图形 / Web 界面，终端界面不适用。
 
 <details>
 <summary>常见问题</summary>
+
+**菜单里的「在侧边栏打开」「下载」是插件的吗？** 是 DSH 自己的操作。DSH 0.2.2 起，插件把它们和自己的行放进同一个菜单，各留一条；执行和提示都由 DSH 负责。
 
 **为什么还是原生右键菜单？** 普通文字、输入框，以及尚未验证的疑似路径保留原生菜单。明确引用验证失败时会显示原因与重试入口。
 
@@ -121,9 +128,9 @@ dsh plugin --profile web remove @jidekaixin2dian/dsh-file-actions
 
 | GitHub 安装包 | npm | 合计 |
 |---:|---:|---:|
-| [623](https://api.github.com/repos/jidekaixin2dian/dsh-file-actions/releases?per_page=100) | [2,255](https://api.npmjs.org/downloads/point/2026-10-23:2026-11-04/@jidekaixin2dian%2Fdsh-file-actions) | **2,878 次** |
+| [1,353](https://api.github.com/repos/jidekaixin2dian/dsh-file-actions/releases?per_page=100) | [5,911](https://api.npmjs.org/downloads/point/2026-10-23:2026-12-12/@jidekaixin2dian%2Fdsh-file-actions) | **7,264 次** |
 
-统计于 2026-11-06；npm 数据截至 2026-11-04。GitHub 仅计安装包，npm 排除 `0.0.0-stage`。下载包含重复安装与自动化请求，不是独立用户数。
+统计于 2026-12-13；npm 数据截至 2026-12-12。GitHub 仅计安装包，npm 为全部版本合计。下载包含重复安装与自动化请求，不是独立用户数。
 
 [开发与验证](https://github.com/jidekaixin2dian/dsh-file-actions/blob/main/docs/development.md) · [安全说明](SECURITY.md) · [反馈问题](https://github.com/jidekaixin2dian/dsh-file-actions/issues)
 

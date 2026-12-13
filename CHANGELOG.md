@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+### 中文
+
+- 修复 DSH 0.2.3-alpha.3 及更新版本上「打开文件」「在编辑器中打开」「打开方式」消失，打开与定位无效的问题。DSH 把原生文件操作移到了新接口，插件现在按当前宿主实际提供的接口调用，旧宿主不受影响。
+- DSH 0.2.2 起，右键菜单并入 DSH 自己的操作：「在侧边栏打开」「在浮窗中打开」「使用默认应用打开」「在文件夹显示」「下载」「另存为…」，0.2.3-alpha.4 起还有「添加到对话」。与插件原有行含义相同的只保留一条，不再重复；「引用片段到输入框」插入的是引用行，与「添加到对话」不是一回事，两者并存。
+- 带行号的引用选「在侧边栏打开」，侧栏直接停在引用的那一行。
+- 默认应用正好是推荐编辑器时，不再出现两条打开同一应用的行。
+- 菜单会先等 DSH 的行一小会儿（至多 120 毫秒），常规情况下打开即是完整菜单，不再先出一版再补上两行。DSH 较慢或查询失败时，插件自己的行照常先出；关闭菜单会取消未完成的查询。
+- 持续回归覆盖 DSH 0.2.2-rc.5、0.2.3-alpha.4 和 0.3.0-rc.1。宿主套件改为读取宿主源码里声明的接口和菜单项，接口再次迁移会在发布前报错。
+
+### English
+
+- Fix Open file, Open in editor and Open with disappearing, with open and reveal doing nothing, on DSH 0.2.3-alpha.3 and newer. The Host moved its native file operations to a new interface; the plugin now calls whichever interface the current Host provides, and earlier hosts are unaffected.
+- On DSH 0.2.2 and newer, the menu includes the Host's own actions: Open in sidebar, Open in floating panel, Open in the default application, Show in folder, Download and Save as, plus Add to chat from 0.2.3-alpha.4. A Host row that means the same as a plugin row takes its place, so nothing appears twice. Quote excerpt in draft inserts the cited lines, which Add to chat does not, so both stay.
+- Open in sidebar lands on the cited line when the reference has one.
+- When the default application is also the suggested editor, the menu no longer shows two rows that open the same application.
+- The menu waits briefly for DSH's rows (at most 120 ms), so it usually opens complete instead of gaining rows a moment later. When DSH is slow or its lookup fails, the plugin's own rows come first as before; closing the menu cancels a lookup in flight.
+- Continuous checks cover DSH 0.2.2-rc.5, 0.2.3-alpha.4 and 0.3.0-rc.1. The host suite now reads the interfaces and menu actions the pinned Host declares, so the next move fails before a release.
+
 ## 0.2.0 — 2026-12-10
 
 ### 中文
