@@ -14,9 +14,9 @@ npm run test:host
 npm run pack:check
 ```
 
-默认宿主为 **0.2.2-rc.5**。CI 在 Windows 和 Linux 上同时验证默认宿主与 **0.2.3-alpha.4**。可在 Actions 手动运行 **Legacy host compatibility**，或通过 `DFA_HOST_VERSION` 选择脚本已固定的旧宿主。最低支持版本选择 `rc.2`（0.2.1-rc.2）。`DFA_HOST` 可复用同一 commit 的干净 checkout。Windows 使用无界面的 Edge，Linux 先运行 `npx --no-install playwright install --with-deps chromium`。
+默认宿主为 **0.2.2-rc.5**。CI 在 Windows 和 Linux 上同时验证默认宿主、**0.2.3-alpha.4** 与 **0.3.0-rc.1**。可在 Actions 手动运行 **Legacy host compatibility**，或通过 `DFA_HOST_VERSION` 选择脚本已固定的旧宿主。最低支持版本选择 `rc.2`（0.2.1-rc.2）。`DFA_HOST` 可复用同一 commit 的干净 checkout。Windows 使用无界面的 Edge，Linux 先运行 `npx --no-install playwright install --with-deps chromium`。
 
-浏览器套件把实际 client bundle 与真实 WorkspaceFiles 接到合成文件引用上，检查会话身份、预览脚本隔离、真实 3 MiB 下载及卸载行为。确定性夹具覆盖右键、首选应用、引用到草稿及过期请求。完整 Web 驱动见 [test-e2e](../test-e2e/README.md)。
+浏览器套件把实际 client bundle 与真实 WorkspaceFiles 接到合成文件引用上，检查会话身份、预览脚本隔离、真实 3 MiB 下载及卸载行为。确定性夹具覆盖右键、首选应用、引用到草稿及过期请求。夹具里的 Remote 按固定宿主源码声明的接口生成，并入的宿主菜单行用宿主自己的 MenuRegistry 检查（host-menu.spec.ts）；宿主迁移接口时套件直接失败，而不是继续对着旧夹具通过。完整 Web 驱动见 [test-e2e](../test-e2e/README.md)。
 
 一批修改走一个 PR。完整 CI 仅在面向 main 的 PR 和 main 提交运行；同一 PR 的新提交会取消过期检查，tag 不重复运行整套测试，Release 仍执行归档完整性校验。
 
@@ -39,9 +39,9 @@ npm run test:host
 npm run pack:check
 ```
 
-The default host is **0.2.2-rc.5**. CI covers it and **0.2.3-alpha.4** on Windows and Linux. Run **Legacy host compatibility** from Actions or select a pinned older host with `DFA_HOST_VERSION`. Use `rc.2` for the minimum supported host (0.2.1-rc.2). `DFA_HOST` can reuse the matching clean checkout. Windows uses headless Edge. Linux needs `npx --no-install playwright install --with-deps chromium`.
+The default host is **0.2.2-rc.5**. CI covers it, **0.2.3-alpha.4** and **0.3.0-rc.1** on Windows and Linux. Run **Legacy host compatibility** from Actions or select a pinned older host with `DFA_HOST_VERSION`. Use `rc.2` for the minimum supported host (0.2.1-rc.2). `DFA_HOST` can reuse the matching clean checkout. Windows uses headless Edge. Linux needs `npx --no-install playwright install --with-deps chromium`.
 
-The browser suite uses the actual client bundle and real WorkspaceFiles over synthetic references. It checks Session identity, sandboxed script isolation, a real 3 MiB download and unloading. Deterministic fixtures cover menu actions, application preferences, draft insertion and stale requests. See [test-e2e](../test-e2e/README.md) for full-Web drivers.
+The browser suite uses the actual client bundle and real WorkspaceFiles over synthetic references. It checks Session identity, sandboxed script isolation, a real 3 MiB download and unloading. Deterministic fixtures cover menu actions, application preferences, draft insertion and stale requests. The fixture's Remote is built from the interfaces the pinned Host declares, and merged Host menu rows are checked against the Host's own MenuRegistry (host-menu.spec.ts), so a moved interface fails the suite instead of passing against a stale fixture. See [test-e2e](../test-e2e/README.md) for full-Web drivers.
 
 Use one PR per change set. Full CI runs for PRs targeting main and pushes to main. New commits cancel obsolete checks for the same PR; tags do not repeat the full suite, while Releases retain archive integrity checks.
 

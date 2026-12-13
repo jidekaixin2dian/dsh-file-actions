@@ -606,7 +606,7 @@ it('failed application opens invalidate associations without retrying the action
     await page.evaluate(() => {
       const w = window as any
       w.apps = [{ id: 'cursor', name: 'Cursor' }]
-      w.ctx.remote.session.openWorkspacePath = async request => { w.calls.opens.push(request); return { ok: false } }
+      w.failOpens()
     })
     await page.locator('[data-dfa-item="editor"]').click()
     await browserExpect.poll(() => page.evaluate(() => (window as any).toastLog)).toContain('Open failed')

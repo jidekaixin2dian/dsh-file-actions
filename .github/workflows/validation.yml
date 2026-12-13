@@ -58,6 +58,15 @@ jobs:
         env:
           DFA_HOST_VERSION: 0.2.3-alpha.4
           DFA_RESULTS: work/results/preview
+      - name: Prepare DSH 0.3.0-rc.1
+        run: npm run setup:host
+        env:
+          DFA_HOST_VERSION: 0.3.0-rc.1
+      - name: Release candidate host filesystem and browser regression
+        run: npm run test:host
+        env:
+          DFA_HOST_VERSION: 0.3.0-rc.1
+          DFA_RESULTS: work/results/rc
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
