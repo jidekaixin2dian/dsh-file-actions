@@ -21,39 +21,70 @@ const declaredMenu = contextMenuActions()
 const locationMode = workspaceFilesLocationMode()
 const separator = remoteServiceSeparator()
 
-it('the pinned Host declares one carrier for native file operations, and it is the one the plugin calls', () => {
+function loadInternals() {
+  let captured: any = null
+  vm.runInNewContext(bundle, { window: { __ModuleLoader__: { load: (definition: any) => { captured = definition } } },
+    URL, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, Blob, AbortController, AbortSignal, console,
+    setTimeout, clearTimeout })
+  return captured.factory().__internals
+}
+
+it('the pinned Host declares one carrier for native file operations, and it is the one the plugin calls', async () => {
   const remotes = remoteMethods()
   const modern = ['open', 'applications'].every(method => remotes.desktopFiles?.includes(method))
   const earlier = ['openWorkspacePath', 'workspacePathApplications'].every(method => remotes.session?.includes(method))
   expect(modern || earlier, 'the Host moved its native file operations again: update createBridge and this suite').toBe(true)
 
-  // Every carrier pair the bridge asks for is answered by this Host, under the name it declares.
-  const pairs = [...bundle.matchAll(/nativeCarrier\('(\w+)', '(\w+)'\)/gu)].map(match => [match[1]!, match[2]!])
-  expect(pairs.length, 'createBridge no longer names its carriers the way this check reads them').toBeGreaterThan(0)
-  for (const [current, earlierName] of pairs) {
-    expect(remotes.desktopFiles?.includes(current) || remotes.session?.includes(earlierName),
-      `neither desktopFiles.${current} nor session.${earlierName} is declared by this Host`).toBe(true)
-  }
-  // The Cordis service key moved from `remote.desktopFiles` to `remote:desktopFiles`
-  // in 0.4.0; the bridge asks for the current separator first and keeps the old one.
-  expect(bundle).toContain(`'remote${separator}desktopFiles'`)
-  expect(bundle).toContain("optionalService(ctx, 'remote:desktopFiles') || optionalService(ctx, 'remote.desktopFiles')")
-  expect(bundle).toContain("'remote.desktopFiles'")
-  expect(bundle).toContain("'remote:desktopFiles'")
-  // 0.4.0's WorkspaceLocation protocol is detected from Typert metadata, not arity.
-  if (locationMode) {
-    expect(bundle).toContain("'workspaceFiles/stat'")
-    expect(bundle).toContain('usesWorkspaceLocation')
-  }
+  // Verify the bridge's real runtime behavior against the exact carrier, service
+  // key separator and workspaceFiles parameter shape the pinned Host declares.
+  const { createBridge } = loadInternals()
+  const seen: Array<{ carrier: string; arg: unknown }> = []
+  const desktopKey = `remote${separator}desktopFiles`
+  const desktopFiles = modern ? {
+    open: async (request: unknown) => { seen.push({ carrier: `${desktopKey}.open`, arg: request }); return { ok: true, value: { opened: true } } },
+    applications: async (request: unknown) => { seen.push({ carrier: `${desktopKey}.applications`, arg: request }); return { ok: true, value: [] } },
+  } : undefined
+  const session = earlier ? {
+    openWorkspacePath: async (request: unknown) => { seen.push({ carrier: 'session.openWorkspacePath', arg: request }); return { ok: true, value: { opened: true } } },
+    workspacePathApplications: async (request: unknown) => { seen.push({ carrier: 'session.workspacePathApplications', arg: request }); return { ok: true, value: [] } },
+  } : {}
+  const typert = locationMode ? {
+    remotes: {
+      get: (endpoint: string) => endpoint === 'workspaceFiles/stat'
+        ? { parameters: [{ name: 'workspaceFileScope' }, { name: 'location', codec: { jsonSchema: { type: 'object' } } }] }
+        : undefined,
+    },
+  } : undefined
+  const bridge = createBridge({
+    get: (name: string) => name === desktopKey ? desktopFiles : name === 'typert' ? typert : undefined,
+    sessions: { list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/workspace' } } }) } },
+    remote: {
+      session,
+      workspaceFiles: {
+        stat: async (_id: string, target: unknown) => {
+          seen.push({ carrier: 'workspaceFiles.stat', arg: target })
+          return { ok: true, value: { absolutePath: '/workspace/a.txt', version: 'v1', bytes: 1 } }
+        },
+      },
+    },
+  })
+
+  expect(await bridge.open('/workspace/a.txt')).toBe(true)
+  expect((await bridge.applications('/workspace/a.txt')).state).toBe('ready')
+  expect((await bridge.probe('s1', '/workspace/a.txt')).absolutePath).toBe('/workspace/a.txt')
+
+  const expectedOpen = modern ? `${desktopKey}.open` : 'session.openWorkspacePath'
+  const expectedApps = modern ? `${desktopKey}.applications` : 'session.workspacePathApplications'
+  expect(seen).toEqual([
+    { carrier: expectedOpen, arg: { path: '/workspace/a.txt' } },
+    { carrier: expectedApps, arg: { path: '/workspace/a.txt' } },
+    { carrier: 'workspaceFiles.stat', arg: locationMode ? { path: '/workspace/a.txt' } : '/workspace/a.txt' },
+  ])
 })
 
 it.skipIf(!unified)('every Host menu action for files, images, folders and links is one the plugin knows how to place', () => {
   // What the plugin routes, read from its own table rather than restated here.
-  let captured: any = null
-  vm.runInNewContext(bundle, { window: { __ModuleLoader__: { load: (definition: any) => { captured = definition } } },
-    URL, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, Blob, AbortController, AbortSignal, console,
-    setTimeout, clearTimeout })
-  const routes: Record<string, unknown> = captured.factory().__internals.NATIVE_ROUTES
+  const routes: Record<string, unknown> = loadInternals().NATIVE_ROUTES
   let families = 0
   for (const [provider, { target, actions }] of Object.entries(declaredMenu)) {
     if (!['file', 'image', 'directory', 'url'].includes(target)) continue

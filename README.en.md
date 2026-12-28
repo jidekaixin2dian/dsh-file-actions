@@ -45,7 +45,7 @@ Choose the full or compact menu, set the number of surrounding context lines, an
 
 ## Install and update
 
-Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-rc.1 and 0.4.0-rc.1.
+Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH 0.2.2-rc.5, 0.3.0-rc.1 and 0.4.0-rc.1.
 
 Search for **dsh-file-actions** in the marketplace and verify author **jidekaixin2dian**. Existing users can check updates under installed plugins. Catalog and registry mirrors may take time to refresh.
 
