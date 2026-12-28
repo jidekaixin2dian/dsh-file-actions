@@ -94,6 +94,44 @@ export function menuTimeoutIsGetter(): boolean {
   return fs.existsSync(file) && /timeoutMs: \(\) => number/u.test(fs.readFileSync(file, 'utf8'))
 }
 
+/**
+ * Whether the pinned Host's `workspaceFiles.stat` takes a `WorkspaceLocation`
+ * object as its second parameter (DSH 0.4.0+) instead of a plain path string.
+ */
+export function workspaceFilesLocationMode(): boolean {
+  const file = path.join(host, 'packages/api/workspace-files/src/index.ts')
+  if (!fs.existsSync(file)) return false
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+  let location = false
+  const visit = (node: ts.Node) => {
+    if (location) return
+    if (ts.isClassDeclaration(node) && node.name?.text === 'WorkspaceFiles') {
+      const stat = node.members.find(member => ts.isMethodDeclaration(member)
+        && member.name?.getText(source) === 'stat') as ts.MethodDeclaration | undefined
+      const param = stat?.parameters[1]
+      if (param) {
+        const name = param.name.getText(source)
+        const type = param.type?.getText(source) ?? ''
+        location = name === 'location' || /\bWorkspaceLocation\b/u.test(type)
+      }
+      return
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return location
+}
+
+/**
+ * The service-key separator the pinned Host's gateway uses for Remote
+ * namespaces: `remote:<namespace>` from 0.4.0, `remote.<namespace>` before.
+ */
+export function remoteServiceSeparator(): ':' | '.' {
+  const file = path.join(host, 'packages/api/gateway/src/client/index.ts')
+  if (!fs.existsSync(file)) return '.'
+  return /`remote:\$\{[^}]+\}`/u.test(fs.readFileSync(file, 'utf8')) ? ':' : '.'
+}
+
 function menuRegistryFile(): string {
   return path.join(host, 'packages/client/ui-context-menu/src/client/registry.ts')
 }

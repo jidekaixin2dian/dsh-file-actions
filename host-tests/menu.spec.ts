@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 import { expect as browserExpect } from '@playwright/test'
 import { menuFixture } from './fixtures/menu.ts'
+import { workspaceFilesLocationMode } from './fixtures/host-contract.ts'
 import path from 'node:path'
+
+const locationMode = workspaceFilesLocationMode()
 
 it('one menu can add a file or a verified excerpt to the active draft', async () => {
   const fixture = await menuFixture({ state: { draft: true } })
@@ -38,7 +41,8 @@ it('one menu can add a file or a verified excerpt to the active draft', async ()
     })
     await page.locator('#reference').click({ button: 'right' })
     await browserExpect(page.locator('[data-dfa-item="referencePreview"]')).toBeVisible()
-    await expect.poll(() => page.evaluate(() => (window as any).calls.requests.at(-1))).toEqual({ id: 'other', path: 'note.txt' })
+    await expect.poll(() => page.evaluate(() => (window as any).calls.requests.at(-1)))
+      .toEqual({ id: 'other', path: locationMode ? '/other/note.txt' : 'note.txt' })
     await browserExpect(add).toHaveCount(0)
   } finally { await fixture.dispose() }
 })
@@ -630,8 +634,9 @@ it('a slower old copy cannot overwrite a newer clipboard result', async () => {
       w.copied = []; w.readGates = {}
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => w.copied.push(text) }, configurable: true })
       const original = w.ctx.remote.workspaceFiles.readBytes
-      w.ctx.remote.workspaceFiles.readBytes = async (id: string, file: string, options: unknown) => {
-        if (!options || typeof options !== 'object' || !('range' in options)) return original(id, file, options)
+      w.ctx.remote.workspaceFiles.readBytes = async (id: string, input: unknown, options: unknown, signal: unknown) => {
+        const file = w.fixtureInputPath(input)
+        if (!options || typeof options !== 'object' || !('range' in options)) return original(id, input, options, signal)
         const text = file.endsWith('note.txt') ? 'old' : 'new'
         await new Promise(resolve => { w.readGates[file] = resolve })
         return { ok: true, value: { data: new TextEncoder().encode(text), eof: true, version: 'v1' } }
@@ -896,7 +901,8 @@ it('relative directory actions use the projected root and preview labels keep th
     await page.locator('#preview [data-textpreview-path]').click({ button: 'right' })
     await page.locator('[data-dfa-item="open"]').click()
     await expect.poll(() => page.evaluate(() => (window as any).calls.opens)).toEqual([{ path: '/other/notes.txt' }])
-    expect(await page.evaluate(() => (window as any).calls.requests)).toContainEqual({ id: 'other', path: 'notes.txt' })
+    expect(await page.evaluate(() => (window as any).calls.requests))
+      .toContainEqual({ id: 'other', path: locationMode ? '/other/notes.txt' : 'notes.txt' })
   } finally { await fixture.dispose() }
 })
 

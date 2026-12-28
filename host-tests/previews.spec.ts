@@ -130,7 +130,10 @@ it('thumbnail eviction measures retained Blob bytes rather than short URL string
       const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL)
       URL.createObjectURL = blob => { const url = create(blob); w.blobs.set(url, blob.size); return url }
       URL.revokeObjectURL = url => { w.blobs.delete(url); revoke(url) }
-      w.ctx.remote.workspaceFiles.stat = async (id, path) => ({ ok: true, value: { absolutePath: w.fixturePath(id, path), bytes: size, version: 'v1' } })
+      w.ctx.remote.workspaceFiles.stat = async (id, input) => {
+        const path = w.fixtureInputPath(input)
+        return { ok: true, value: { absolutePath: w.fixturePath(id, path), bytes: size, version: 'v1' } }
+      }
       w.ctx.remote.workspaceFiles.readBytes = async () => ({ ok: true, value: { data, eof: true } })
     })
     for (let index = 0; index < 10; index++) {
@@ -502,10 +505,14 @@ it('a large video still gets its first frame and an unusable preview stops reser
       const bytes = new Uint8Array(await (await fetch('/poster.mp4')).arrayBuffer())
       w.calls.ranges = []
       w.sizes = { promo: 56 * 1024 * 1024, huge: 200 * 1024 * 1024 }
-      w.ctx.remote.workspaceFiles.stat = async (id: string, path: string) => ({
-        ok: true, value: { absolutePath: w.fixturePath(id, path), bytes: path.includes('huge') ? w.sizes.huge : w.sizes.promo, version: w.fixturePath(id, path) },
-      })
-      w.ctx.remote.workspaceFiles.readBytes = async (_id: string, path: string, options: any) => {
+      w.ctx.remote.workspaceFiles.stat = async (id: string, input: unknown) => {
+        const path = w.fixtureInputPath(input)
+        return {
+          ok: true, value: { absolutePath: w.fixturePath(id, path), bytes: path.includes('huge') ? w.sizes.huge : w.sizes.promo, version: w.fixturePath(id, path) },
+        }
+      }
+      w.ctx.remote.workspaceFiles.readBytes = async (_id: string, input: unknown, options: any) => {
+        const path = w.fixtureInputPath(input)
         w.calls.ranges.push(options?.range || null)
         const offset = options?.range?.offset ?? 0
         const end = Math.min(bytes.length, offset + (options?.range?.length ?? bytes.length))

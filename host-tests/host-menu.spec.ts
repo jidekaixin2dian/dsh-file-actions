@@ -4,7 +4,10 @@ import vm from 'node:vm'
 import { expect, it } from 'vitest'
 import { expect as browserExpect } from '@playwright/test'
 import { HOST_MENU, menuFixture } from './fixtures/menu.ts'
-import { contextMenuActions, hasUnifiedMenu, menuTimeoutIsGetter, remoteMethods } from './fixtures/host-contract.ts'
+import {
+  contextMenuActions, hasUnifiedMenu, menuTimeoutIsGetter, remoteMethods,
+  remoteServiceSeparator, workspaceFilesLocationMode,
+} from './fixtures/host-contract.ts'
 
 // This suite used to fake `remote.session` by hand, so it kept passing after the
 // Host moved open, reveal and the application lookup to `desktopFiles` and
@@ -15,6 +18,8 @@ const bundle = fs.readFileSync(path.join(project, 'lib/client.js'), 'utf8')
 const unified = hasUnifiedMenu()
 const timeoutGetter = menuTimeoutIsGetter()
 const declaredMenu = contextMenuActions()
+const locationMode = workspaceFilesLocationMode()
+const separator = remoteServiceSeparator()
 
 it('the pinned Host declares one carrier for native file operations, and it is the one the plugin calls', () => {
   const remotes = remoteMethods()
@@ -29,7 +34,17 @@ it('the pinned Host declares one carrier for native file operations, and it is t
     expect(remotes.desktopFiles?.includes(current) || remotes.session?.includes(earlierName),
       `neither desktopFiles.${current} nor session.${earlierName} is declared by this Host`).toBe(true)
   }
+  // The Cordis service key moved from `remote.desktopFiles` to `remote:desktopFiles`
+  // in 0.4.0; the bridge asks for the current separator first and keeps the old one.
+  expect(bundle).toContain(`'remote${separator}desktopFiles'`)
+  expect(bundle).toContain("optionalService(ctx, 'remote:desktopFiles') || optionalService(ctx, 'remote.desktopFiles')")
   expect(bundle).toContain("'remote.desktopFiles'")
+  expect(bundle).toContain("'remote:desktopFiles'")
+  // 0.4.0's WorkspaceLocation protocol is detected from Typert metadata, not arity.
+  if (locationMode) {
+    expect(bundle).toContain("'workspaceFiles/stat'")
+    expect(bundle).toContain('usesWorkspaceLocation')
+  }
 })
 
 it.skipIf(!unified)('every Host menu action for files, images, folders and links is one the plugin knows how to place', () => {
@@ -386,5 +401,29 @@ it.skipIf(!unified)('the plugin does not name an application twice when the Host
     await page.locator('#note').click({ button: 'right' })
     await browserExpect(page.locator('[data-dfa-item="editor"]')).toHaveText('Open in Visual Studio Code')
     expect((await ids(page)).slice(0, 4)).toEqual([`native:${file}sidebar`, `native:${file}float`, `native:${file}open`, 'editor'])
+  } finally { await fixture.dispose() }
+})
+
+it.skipIf(!unified || !locationMode)('a remote execution host keeps its hostId and hides local desktop rows', async () => {
+  const fixture = await menuFixture({
+    native: true,
+    state: { workingDirectoryHost: { id: 'exec-1', cwd: '/remote/repo' } },
+  })
+  const { page, errors } = fixture
+  try {
+    await page.locator('#note').click({ button: 'right' })
+    await browserExpect(page.locator(`[data-dfa-item="native:${file}sidebar"]`)).toBeVisible()
+    expect(await calls(page, 'requests')).toContainEqual({
+      id: 'active', hostId: 'exec-1', path: '/remote/repo/note.txt',
+    })
+    expect(await targetFor(page, 'open-in-app.file')).toEqual({
+      id: 'open-in-app.file', kind: 'file',
+      value: { sessionId: 'active', path: '/remote/repo/note.txt', hostId: 'exec-1' },
+    })
+    // A remote path never gets local desktop rows, while the Host's rows still merge.
+    expect(await page.locator('[data-dfa-item="open"], [data-dfa-item="editor"], [data-dfa-item="openWith"], [data-dfa-item="reveal"]').count()).toBe(0)
+    expect(await page.locator(`[data-dfa-item="native:${file}open"]`).count()).toBe(1)
+    expect(await calls(page, 'apps')).toBe(0)
+    expect(errors).toEqual([])
   } finally { await fixture.dispose() }
 })

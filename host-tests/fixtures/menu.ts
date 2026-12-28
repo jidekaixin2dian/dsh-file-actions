@@ -4,7 +4,10 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { chromium } from '@playwright/test'
 import { listenSafe } from '../server.ts'
-import { contextMenuActions, menuRegistryScript, menuTimeoutIsGetter, remoteMethods } from './host-contract.ts'
+import {
+  contextMenuActions, menuRegistryScript, menuTimeoutIsGetter, remoteMethods,
+  remoteServiceSeparator, workspaceFilesLocationMode,
+} from './host-contract.ts'
 
 /** One modeled Host row: `[id, label, extra]`; `extra.children` nests the same shape. */
 export type HostRow = [id: string, label: string, extra?: { icon?: unknown; danger?: boolean; children?: HostRow[] }]
@@ -37,6 +40,9 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
   // declares them, so the page cannot answer something the product's Host lacks.
   const remotes = remoteMethods()
   const remoteShape = { session: remotes.session ?? [], desktopFiles: remotes.desktopFiles ?? null }
+  const locationMode = workspaceFilesLocationMode()
+  const separator = remoteServiceSeparator()
+  const remoteServiceName = `remote${separator}desktopFiles`
   const declaredMenu = contextMenuActions()
   const native = !initial.native ? null : initial.native === true
     // The modeled table covers several Host lines; each Host mounts its own share of it.
@@ -159,26 +165,54 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
         focus: () => { calls.draftFocused = true },
       };
       const draftScope = { get: key => key === 'conversation' ? { input: { for: () => draftInput } } : undefined };
-      window.fixtureRoot=id=>ctx.sessions.list.getSnapshot().projectionsBySession?.[id]?.values?.workingDirectory||ctx.sessions.list.getSnapshot().byId[id]?.cwd||'/workspace';
+      const locationMode=${JSON.stringify(locationMode)};
+      const remoteServiceName=${JSON.stringify(remoteServiceName)};
+      const typert=${locationMode ? "{remotes:{get:ep=>ep==='workspaceFiles/stat'?{parameters:[{name:'workspaceFileScope'},{name:'location',codec:{jsonSchema:{type:'object'}}}]}:undefined}}" : 'undefined'};
+      const isAbsolutePath=p=>typeof p==='string'&&(p.startsWith('/')||p.charCodeAt(0)===92||(/^[A-Za-z]:/.test(p)&&(p[2]==='/'||p.charCodeAt(2)===92)));
+      const validLocation=arg=>locationMode
+        ?Boolean(arg)&&typeof arg==='object'&&!Array.isArray(arg)&&typeof arg.path==='string'&&isAbsolutePath(arg.path)&&(arg.hostId===undefined||(typeof arg.hostId==='string'&&arg.hostId.length>0))
+        :typeof arg==='string';
+      const noteRequest=(id,arg)=>{(calls.requests??=[]).push(locationMode?{id,...arg}:{id,path:arg})};
+      window.fixtureRoot=id=>{
+        const snapshot=ctx.sessions.list.getSnapshot();
+        const values=snapshot.projectionsBySession?.[id]?.values;
+        const host=values?.workingDirectoryHost;
+        if(host&&typeof host==='object'&&typeof host.cwd==='string'&&host.cwd)return host.cwd;
+        return values?.workingDirectory||snapshot.byId[id]?.cwd||'/workspace';
+      };
       window.fixturePath=(id,path)=>/^[A-Za-z]:/u.test(path)||path.startsWith('/')||path.charCodeAt(0)===92
         ?path:fixtureRoot(id)+'/'+(path.startsWith('./')?path.slice(2):path);
-      window.ctx={get(name){return name==='slots'?window.slots:name==='remote.desktopFiles'?desktopFiles:name==='contextMenus'?window.hostMenu:undefined},effect(fn){window.cleanup=fn()},sessions:{
+      window.fixtureInputPath=arg=>typeof arg==='string'?arg:(arg&&typeof arg==='object'&&typeof arg.path==='string'?arg.path:'');
+      window.ctx={get(name){
+        if(name==='slots')return window.slots;
+        if(name==='typert')return typert;
+        if(name==='contextMenus')return window.hostMenu;
+        if(name===remoteServiceName)return desktopFiles;
+        return undefined;
+      },effect(fn){window.cleanup=fn()},sessions:{
         scope:id=>state.draft&&id==='active'?draftScope:undefined,list:{getSnapshot:()=>({byId:{
         active:{id:'active',cwd:'/workspace',retainedBy:{mainView:state.switchToOther?0:1}},
         other:{id:'other',cwd:'/other',retainedBy:{mainView:state.switchToOther?1:0}}},
-        projectionsBySession:{active:{values:{workingDirectory:state.workingDirectory}}}})}},remote:{
+        projectionsBySession:{active:{values:{workingDirectory:state.workingDirectory,workingDirectoryHost:state.workingDirectoryHost}}}})}},remote:{
         session:declared({openWorkspacePath:openNative,workspacePathApplications:queryApplications},remoteShape.session),
         ...(desktopFiles?{desktopFiles}:{}),
-        workspaceFiles:{stat:async(id,path)=>{calls.stats++;(calls.requests??=[]).push({id,path});
-          path=fixturePath(id,path);
+        workspaceFiles:{stat:async(id,arg)=>{
+          calls.stats++;
+          if(!validLocation(arg))return {ok:false,error:{code:'gateway/bad-request'}};
+          noteRequest(id,arg);
+          const raw=fixtureInputPath(arg);
+          const path=locationMode?raw:fixturePath(id,raw);
           calls.paths.push(path);
           if(state.exists!==undefined){const live=Array.isArray(state.exists)?state.exists:[state.exists];if(!live.includes(path))return {ok:false,error:{code:'workspace-file/not-found'}}}
           if((path.endsWith('missing.txt')&&state.missing)||path.endsWith('missing-prose.txt'))
             return {ok:false,error:{code:'workspace-file/not-found'}};
           return {ok:true,value:{absolutePath:path,bytes:32,version:'v1'}}},
-          list:async(id,path,signal)=>{
+          list:async(id,arg,signal)=>{
+            if(!validLocation(arg))return {ok:false,error:{code:'gateway/bad-request'}};
+            noteRequest(id,arg);
+            const raw=fixtureInputPath(arg);
             const root=fixtureRoot(id);
-            path=path==='.'?root:fixturePath(id,path);
+            const path=locationMode?raw:(raw==='.'?root:fixturePath(id,raw));
             calls.lists=(calls.lists||0)+1;
             if(state.failListOnce&&path==='/workspace'){state.failListOnce=false;return {ok:false,error:{code:'gateway/internal'}}}
             if(state.delayList&&path==='/workspace')await new Promise((resolve,reject)=>{
@@ -188,7 +222,11 @@ export async function menuFixture(initial: { state?: Record<string, unknown>; ap
             return state.dirs&&state.dirs[path]
               ?{ok:true,value:{path:path===root?'':path.slice(root.length+1),entries:state.dirs[path],truncated:false}}
               :{ok:false,error:{code:'workspace-file/not-found'}}},
-          readBytes:async(id,path,options,signal)=>{
+          readBytes:async(id,arg,options,signal)=>{
+            if(!validLocation(arg))return {ok:false,error:{code:'gateway/bad-request'}};
+            noteRequest(id,arg);
+            const raw=fixtureInputPath(arg);
+            const path=locationMode?raw:fixturePath(id,raw);
             if(state.draft&&path.endsWith('note.txt')){
               if(state.delayRead)await new Promise(resolve=>{
                 window.releaseRead=resolve;

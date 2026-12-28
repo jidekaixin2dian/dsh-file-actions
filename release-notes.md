@@ -1,21 +1,34 @@
-## 本次更新
+## 0.4.0
 
-菜单图标整套重画，Shift + 右键不再是死路。
+### 中文
 
-### 变化
+文件右键菜单适配 DSH 0.4.0，并支持远程执行主机上的工作区文件。
 
-- 所有菜单图标统一到 24 格、同一描边粗细、圆角端点：打开、编辑器、打开方式、资源管理器、复制路径、复制文件名、复制文件内容、另存为，以及网页链接的打开链接、复制链接、复制链接文字、复制为 Markdown。
-- 头部文件块改成渐变底 + 内描边，图标略放大，浅色与深色主题下都更清楚。
-- Shift + 右键先交给页面处理；DSH 桌面端本身没有系统右键菜单，没人接管时回退到插件菜单。之前按下去什么都不出，现在不会了。
+- 适配 DSH 0.4.0-rc.1：`workspaceFiles` 改用 `WorkspaceLocation`（`{ path, hostId? }`），插件按宿主 `typert` 描述符自动识别，旧宿主继续使用路径字符串；桌面文件服务键兼容 `remote:desktopFiles` 与 `remote.desktopFiles`。
+- 支持远程执行主机：读取、预览、下载、引用以及宿主菜单行都会带上或保留主机身份；远程目标隐藏「打开」「在编辑器中打开」「打开方式」「在文件夹显示」等本机桌面动作。
+- 远程主机限制更小的单次读取上限时，另存为、浏览器预览和缩略图自动缩小分块继续读取；卸载或取消会中止进行中的读取和预览任务。
+- 修复资源地址解析（UNC 前缀、POSIX 根、非法编码），并改进菜单主题底色、子菜单渐隐、语言切换和悬停预取。
 
-### 验证
-
-- 单测 51/51（含图标齐全性、链接菜单字形断言）
-- 宿主/浏览器检查 5/5（含 Shift 回退与「页面已处理则不接管」两条）
-- 真机浏览器断言 52/52
-- 19 文件打包白名单与隔离安装通过
+回归矩阵覆盖 DSH 0.2.2-rc.5、0.2.3-alpha.4、0.3.0-rc.1 与 0.4.0-rc.1。
 
 安装：
+
+```powershell
+dsh plugin --profile desktop add https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest/download/dsh-file-actions.tgz
+```
+
+### English
+
+File Actions adapts to DSH 0.4.0 and supports workspace files on remote execution hosts.
+
+- DSH 0.4.0-rc.1 support: `workspaceFiles` now uses `WorkspaceLocation` (`{ path, hostId? }`); the plugin detects it from the Host's `typert` descriptor, while earlier Hosts keep plain path strings. The desktop files service key accepts `remote:desktopFiles` as well as `remote.desktopFiles`.
+- Remote execution host support: reads, previews, downloads, references and Host menu rows carry or preserve the host identity; remote targets hide local desktop actions such as open, open with and reveal.
+- When a remote host enforces a smaller per-read cap, Save as, browser preview and thumbnails shrink the chunk size and keep reading; unloading or cancelling aborts in-flight reads and preview work.
+- Fix resource address parsing (UNC prefixes, POSIX roots, malformed encodings), and improve menu theme backgrounds, submenu fades, language switching and hover prewarm.
+
+The regression matrix covers DSH 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-rc.1 and 0.4.0-rc.1.
+
+Install:
 
 ```powershell
 dsh plugin --profile desktop add https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest/download/dsh-file-actions.tgz

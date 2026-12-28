@@ -145,9 +145,22 @@ test('pathFromHref understands dsh-resource file addresses', () => {
 
 test('resource paths retain POSIX roots and encoded separators', () => {
   assert.equal(api.pathFromHref('dsh-resource://file/session/s1//home/me/a.txt'), '/home/me/a.txt')
-  assert.equal(api.pathFromHref('dsh-resource://file/absolute/%2Fhome%2Fme%2Fa.txt'), '/home/me/a.txt')
-  assert.equal(api.pathFromHref('dsh-resource://file/absolute//home/me/a.txt'), '/home/me/a.txt')
+  assert.equal(api.pathFromHref('dsh-resource://file/absolute/%2Fhome%2Fme%2Fa.txt'), '//home/me/a.txt')
+  assert.equal(api.pathFromHref('dsh-resource://file/absolute//home/me/a.txt'), '//home/me/a.txt')
+  assert.equal(api.pathFromHref('dsh-resource://file/absolute/home/a.md'), '/home/a.md')
+  assert.equal(api.pathFromHref('dsh-resource://file/absolute//server/share/a.md'), '//server/share/a.md')
+  assert.equal(api.pathFromHref('dsh-resource://file/absolute/C:/x/y.txt'), 'C:/x/y.txt')
+  assert.equal(api.pathFromHref('dsh-resource://file/session/s1/bad%zz.txt'), '')
   assert.equal(api.pathFromHref('dsh-resource://file/shared/team/a.txt'), '')
+})
+
+test('resource host query is decoded before any fragment', () => {
+  assert.equal(api.resourceHostFromHref('dsh-resource://file/session/s1/note.txt?host=exec%2D1'), 'exec-1')
+  assert.equal(api.resourceHostFromHref('dsh-resource://file/session/s1/note.txt?host=exec-1#L2'), 'exec-1')
+  assert.equal(api.resourceHostFromHref('dsh-resource://file/session/s1/note.txt'), undefined)
+  assert.equal(api.resourceHostFromHref('dsh-resource://file/session/s1/note.txt?host='), undefined)
+  assert.equal(api.resourceHostFromHref('dsh-resource://file/absolute/home/a.md?host=exec-1'), undefined)
+  assert.equal(api.resourceHostFromHref('https://example.com/?host=exec-1'), undefined)
 })
 
 test('POSIX path identity is case sensitive while Windows remains case insensitive', () => {
