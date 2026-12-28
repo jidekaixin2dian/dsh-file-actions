@@ -2,14 +2,18 @@
 
 ### 中文
 
-文件右键菜单适配 DSH 0.4.0，并支持远程执行主机上的工作区文件。
+文件右键菜单适配 DSH 0.4.0，支持远程工作区文件，并做了流畅度与内存优化。
 
-- 适配 DSH 0.4.0-rc.1：`workspaceFiles` 改用 `WorkspaceLocation`（`{ path, hostId? }`），插件按宿主 `typert` 描述符自动识别，旧宿主继续使用路径字符串；桌面文件服务键兼容 `remote:desktopFiles` 与 `remote.desktopFiles`。
-- 支持远程执行主机：读取、预览、下载、引用以及宿主菜单行都会带上或保留主机身份；远程目标隐藏「打开」「在编辑器中打开」「打开方式」「在文件夹显示」等本机桌面动作。
-- 远程主机限制更小的单次读取上限时，另存为、浏览器预览和缩略图自动缩小分块继续读取；卸载或取消会中止进行中的读取和预览任务。
-- 修复资源地址解析（UNC 前缀、POSIX 根、非法编码），并改进菜单主题底色、子菜单渐隐、语言切换和悬停预取。
+- 适配 DSH **0.4.0-rc.1**，旧版本 DSH（0.2.1-rc.2 起）照常可用，不受影响。
+- 支持远程工作区文件：右键远程主机上的文件时，预览、下载、复制内容、查看引用上下文、引用到草稿，以及 DSH 自己的菜单项都会正常指向远程文件；同时自动隐藏「打开」「打开方式」「在文件夹显示」这些只对本机有效的选项，避免把远程路径误交给本机桌面。
+- 远程主机限制单次读取大小更小时，另存为、浏览器预览、缩略图和复制内容会自动改用更小的分块继续完成，不再直接报错失败。
+- 流畅度与内存优化：
+  - 鼠标滑过长对话页面时不再反复触发页面重排，也不再误读大段聊天正文，滚动和悬停更顺滑。
+  - 大文件另存为和浏览器预览不再在内存里额外复制一份完整数据，峰值内存占用减半。
+  - 关闭菜单、切换文件或卸载插件时，立刻中止还在进行的读取和视频封面解码，不再白占内存或后台残留定时器。
+- 细节修复：修复部分文件路径（如网络共享路径或根目录路径）解析不完整的问题；切换界面语言后，新打开的右键菜单立即生效，不用刷新页面。
 
-回归矩阵覆盖 DSH 0.2.2-rc.5、0.2.3-alpha.4、0.3.0-rc.1 与 0.4.0-rc.1。
+持续测试覆盖 DSH 0.2.2-rc.5、0.2.3-alpha.4、0.3.0-rc.1 和 0.4.0-rc.1。
 
 安装：
 
@@ -19,14 +23,18 @@ dsh plugin --profile desktop add https://github.com/jidekaixin2dian/dsh-file-act
 
 ### English
 
-File Actions adapts to DSH 0.4.0 and supports workspace files on remote execution hosts.
+File Actions now supports DSH 0.4.0 and files in remote workspaces, with performance and memory improvements.
 
-- DSH 0.4.0-rc.1 support: `workspaceFiles` now uses `WorkspaceLocation` (`{ path, hostId? }`); the plugin detects it from the Host's `typert` descriptor, while earlier Hosts keep plain path strings. The desktop files service key accepts `remote:desktopFiles` as well as `remote.desktopFiles`.
-- Remote execution host support: reads, previews, downloads, references and Host menu rows carry or preserve the host identity; remote targets hide local desktop actions such as open, open with and reveal.
-- When a remote host enforces a smaller per-read cap, Save as, browser preview and thumbnails shrink the chunk size and keep reading; unloading or cancelling aborts in-flight reads and preview work.
-- Fix resource address parsing (UNC prefixes, POSIX roots, malformed encodings), and improve menu theme backgrounds, submenu fades, language switching and hover prewarm.
+- Support DSH **0.4.0-rc.1**, while keeping compatibility with earlier DSH versions (from 0.2.1-rc.2).
+- Support files on remote workspaces: previews, downloads, copying content, reference context, adding to draft, and DSH's own menu actions now target the remote host. Local-only desktop actions (Open, Open with, Show in folder) are hidden for remote files so remote paths are never sent to your local desktop.
+- When a remote host allows smaller reads per request, Save as, browser preview, thumbnails, and copying text automatically switch to smaller chunks instead of failing.
+- Performance and memory improvements:
+  - Hovering across long conversations no longer triggers repeated layout checks or scans large blocks of message text.
+  - Large file downloads and browser previews no longer make an extra full copy in memory, cutting peak memory use in half.
+  - Closing the menu, switching files, or unloading the plugin immediately stops in-flight reads and video frame decoding so no background timers or media memory stay behind.
+- Fixes: correctly parse shared network and root file paths; switching the interface language now applies to the next menu right away without reloading.
 
-The regression matrix covers DSH 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-rc.1 and 0.4.0-rc.1.
+Automated checks cover DSH 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-rc.1, and 0.4.0-rc.1.
 
 Install:
 
