@@ -15,6 +15,7 @@ on:
           - 0.2.2-alpha.3
           - 0.2.2-rc.1
           - 0.2.3-alpha.3
+          - 0.2.3-alpha.4
       runner:
         description: Operating system
         type: choice
