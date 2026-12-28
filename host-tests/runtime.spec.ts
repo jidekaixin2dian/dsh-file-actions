@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { chromium } from '@playwright/test'
 import { expect, it } from 'vitest'
 import { listenSafe } from './server.ts'
-import { remoteMethods } from './fixtures/host-contract.ts'
+import { remoteMethods, remoteServiceSeparator, workspaceFilesLocationMode } from './fixtures/host-contract.ts'
 import { openWorkspace, signal } from 'host-source/packages/api/workspace-files/tests/harness.ts'
 
 it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, unload and cache cleanup', async () => {
@@ -13,6 +13,9 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
   const project = process.env.DFA_PROJECT!
   const client = fs.readFileSync(path.join(project, 'lib/client.js'), 'utf8')
   const remotes = remoteMethods()
+  const locationMode = workspaceFilesLocationMode()
+  const separator = remoteServiceSeparator()
+  const remoteServiceName = `remote${separator}desktopFiles`
   const calls: Array<{ id: string; path: string; op: string }> = []
   const fixtureErrors: string[] = []
   const outbound: string[] = []
@@ -28,6 +31,12 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
   fs.writeFileSync(path.join(host.workspace, 'note.txt'), 'synthetic fixture\r\n中文 😀\r\nthird line\r\nlast line\r\n')
   fs.writeFileSync(path.join(host.workspace, 'large.txt'), Buffer.alloc(3 * 1024 * 1024, 65))
   fs.writeFileSync(path.join(host.workspace, 'image.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>')
+  const subdir = path.join(host.workspace, 'sub')
+  fs.mkdirSync(subdir, { recursive: true })
+  fs.writeFileSync(path.join(subdir, 'inside.txt'), 'synthetic nested fixture\n')
+  const nested = await (endpoint.list as any)(host.scope,
+    locationMode ? { path: fs.realpathSync.native(subdir) } : subdir, signal())
+  expect(nested.entries.map((entry: { name: string }) => entry.name)).toContain('inside.txt')
   const server = createServer(async (req, res) => {
     try {
       if (req.url?.startsWith('/collect?')) { outbound.push(req.url); res.end('synthetic receiver'); return }
@@ -47,6 +56,9 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
           const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL);
           URL.createObjectURL = (blob) => { const u=create(blob); urls.created.push(u); return u };
           URL.revokeObjectURL = (u) => { urls.revoked.push(u); revoke(u) };
+          const locationMode = ${JSON.stringify(locationMode)};
+          const remoteServiceName = ${JSON.stringify(remoteServiceName)};
+          const typert = ${locationMode ? "{remotes:{get:ep=>ep==='workspaceFiles/stat'?{parameters:[{name:'workspaceFileScope'},{name:'location',codec:{jsonSchema:{type:'object'}}}]}:undefined}}" : 'undefined'};
           const rpc = async (op,id,path,options) => {
             const value = await (await fetch('/rpc', {method:'POST',body:JSON.stringify({op,id,path,options})})).json();
             if(value.ok && op==='readBytes') value.value.data = new Uint8Array(value.value.data);
@@ -54,7 +66,11 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
           };
           // Application lookup lives where the pinned Host declares it, as in the product.
           const desktopFiles = ${remotes.desktopFiles ? '{applications: async () => ({ok:true,value:[]})}' : 'undefined'};
-          window.ctx = { effect(fn) { window.cleanup = fn() }, get(name) { return name === 'remote.desktopFiles' ? desktopFiles : undefined },
+          window.ctx = { effect(fn) { window.cleanup = fn() }, get(name) {
+              if (name === remoteServiceName) return desktopFiles;
+              if (name === 'typert') return typert;
+              return undefined;
+            },
             sessions: {list: {getSnapshot: () => ({byId: {
               active: {id:'active',cwd:${JSON.stringify(fs.realpathSync.native(host.workspace))},retainedBy:{mainView:1}},
               other: {id:'other',cwd:${JSON.stringify(fs.realpathSync.native(host.workspace))}}
@@ -69,16 +85,32 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
       const buffers: Buffer[] = []
       for await (const chunk of req) { buffers.push(chunk); if (buffers.reduce((n,b)=>n+b.length,0)>8192) throw new Error('fixture body cap') }
       const args = JSON.parse(Buffer.concat(buffers).toString())
+      const location = locationMode
+        ? (() => {
+            if (!args.path || typeof args.path !== 'object' || Array.isArray(args.path)
+              || typeof args.path.path !== 'string' || !path.isAbsolute(args.path.path)
+              || (args.path.hostId !== undefined && (typeof args.path.hostId !== 'string' || args.path.hostId === ''))) {
+              throw new Error('fixture location rejected')
+            }
+            return args.path
+          })()
+        : undefined
+      const input = locationMode ? location!.path : args.path
       // This fixture serves only its known synthetic files, never arbitrary paths.
       // Windows runners may expose a short TEMP spelling (RUNNER~1) while the
       // Host returns its canonical long path. Compare filesystem identities.
-      const candidate = path.resolve(host.workspace, args.path)
+      const candidate = path.resolve(host.workspace, input)
       if (!['active', 'other'].includes(args.id) || path.dirname(fs.realpathSync.native(candidate)) !== fs.realpathSync.native(host.workspace)
-        || !['preview.html','note.txt','large.txt','image.svg'].includes(path.basename(args.path))) throw new Error('fixture path rejected')
-      calls.push(args)
+        || !['preview.html','note.txt','large.txt','image.svg'].includes(path.basename(input))) throw new Error('fixture path rejected')
+      calls.push({ id: args.id, path: input, op: args.op })
       if (pending && args.op === 'stat') { pending = false; await new Promise<void>(resolve => { release = resolve }) }
-      const value = args.op === 'stat' ? await endpoint.stat(host.scope, args.path, signal())
-        : args.op === 'readBytes' ? await endpoint.readBytes(host.scope, args.path, args.options || {}, signal()) : null
+      const value = locationMode
+        ? args.op === 'stat' ? await endpoint.stat(host.scope, location!, signal())
+          : args.op === 'list' ? await endpoint.list(host.scope, location!, signal())
+          : args.op === 'readBytes' ? await endpoint.readBytes(host.scope, location!, args.options || {}, signal()) : null
+        : args.op === 'stat' ? await endpoint.stat(host.scope, args.path, signal())
+          : args.op === 'list' ? await endpoint.list(host.scope, args.path, signal())
+          : args.op === 'readBytes' ? await endpoint.readBytes(host.scope, args.path, args.options || {}, signal()) : null
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ ok: true, value: args.op === 'readBytes' ? { ...value, data: Array.from((value as any).data) } : value }))
     } catch (error) { fixtureErrors.push(String(error)); res.end(JSON.stringify({ ok: false })) }

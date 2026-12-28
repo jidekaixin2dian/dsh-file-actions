@@ -2,7 +2,7 @@
 
 **Copy code with its source. Keep working from delivered files.**
 
-[中文](README.md) · [npm · 0.3.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.3.0) · [Marketplace](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [Download](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [Changelog](CHANGELOG.md)
+[中文](README.md) · [npm · 0.4.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.4.0) · [Marketplace](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [Download](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [Changelog](CHANGELOG.md)
 
 File Actions adds file and link actions to DeepSeek Harness (DSH) conversations. Right-click a code reference, delivery card or image to continue from what the agent has shown you.
 
@@ -45,7 +45,7 @@ Choose the full or compact menu, set the number of surrounding context lines, an
 
 ## Install and update
 
-Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH 0.2.2-rc.5, 0.2.3-alpha.4 and 0.3.0-rc.1.
+Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-rc.1 and 0.4.0-rc.1.
 
 Search for **dsh-file-actions** in the marketplace and verify author **jidekaixin2dian**. Existing users can check updates under installed plugins. Catalog and registry mirrors may take time to refresh.
 
@@ -104,6 +104,7 @@ Open the GitHub project or report an issue using the links at the top of setting
 - File operations use official DSH APIs and path authorization. Application lists depend on system associations; the plugin does not repair registry entries.
 - Copying contents or referenced lines requires **valid UTF-8 and a file no larger than 2 MiB**. Referenced lines are copied in full, retaining internal line endings; column numbers do not trim the text. Copies outside the workspace require explicit confirmation; unavailable confirmation cancels the read.
 - Save and browser previews read up to **64 MiB** and stop on inconsistent chunks. This is not an atomic filesystem snapshot.
+- On a remote execution host from DSH 0.4.0, reads, previews and Host menu rows keep working; local desktop rows (open, editor, open with, reveal) are hidden so a remote path is never handed to the local desktop.
 - HTML / SVG previews block scripts and external resources by default. Enable scripts and networking only for a trusted file; the preview remains isolated from DSH. Relative assets may not work. Clicking a document link is an explicit navigation.
 - Rows such as Open in sidebar and Download are DSH's own actions: DSH runs them, reports the result and decides whether they are available. Open in default application is greyed out when DSH finds no default application for the file type, and Show in folder when the client cannot reach the local desktop.
 - Editor actions do not jump to line/column positions; a reference with line numbers can be located with **Open in sidebar**. Save uses browser download behavior. The plugin needs the graphical / Web UI.
